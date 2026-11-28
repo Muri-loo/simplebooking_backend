@@ -1,6 +1,7 @@
 plugins {
 	alias(libs.plugins.kotlinJvm)
 	alias(libs.plugins.kotlinSpring)
+	alias(libs.plugins.kotlinKapt)
 	alias(libs.plugins.springBoot)
 	alias(libs.plugins.springDependencyManagement)
 	alias(libs.plugins.detekt)
@@ -24,13 +25,23 @@ repositories {
 }
 
 dependencies {
-	implementation("org.springframework.boot:spring-boot-starter-webmvc")
+	implementation(libs.mapstruct)
+	kapt(libs.mapstructProcessor)
+	implementation(libs.firebaseAdmin)
 	implementation(libs.kotlinReflect)
 	implementation(libs.jacksonKotlin)
+	implementation(libs.guava)
+	implementation(libs.commonsCodec)
+	implementation("org.springframework.boot:spring-boot-starter-webmvc")
 	developmentOnly("org.springframework.boot:spring-boot-devtools")
 	testImplementation("org.springframework.boot:spring-boot-starter-webmvc-test")
 	testImplementation("org.jetbrains.kotlin:kotlin-test-junit5")
+	testImplementation(libs.mockk)
 	testRuntimeOnly("org.junit.platform:junit-platform-launcher")
+}
+
+kapt {
+	correctErrorTypes = true
 }
 
 kotlin {
