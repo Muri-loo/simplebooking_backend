@@ -14,8 +14,10 @@ import io.mockk.verify
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import pt.simplebooking.config.Firestore as FirestoreConstants
+import pt.simplebooking.models.bo.ServiceItem
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 class ServiceCatalogRepositoryTest {
@@ -43,6 +45,8 @@ class ServiceCatalogRepositoryTest {
         every {
             catalogCollection.document(BUSINESS_ID)
         } returns catalogReference
+
+        every { catalogReference.get() } returns catalogFuture
 
         every { transaction.get(catalogReference) } returns catalogFuture
         every { catalogFuture.get() } returns catalogSnapshot
@@ -147,6 +151,37 @@ class ServiceCatalogRepositoryTest {
         verify(exactly = 0) {
             transaction.update(any(), any<Map<String, Any>>())
         }
+    }
+
+    @Test
+    fun shouldReturnMappedServicesForBusiness() {
+        // Act
+        val services = repository.findByBusinessId(BUSINESS_ID)
+
+        // Assert
+        assertEquals(
+            listOf(
+                ServiceItem(id = SERVICE_ID, name = "Haircut", price = 13),
+                ServiceItem(id = "service-2", name = "Beard", price = 8)
+            ),
+            services
+        )
+    }
+
+    @Test
+    fun shouldReturnNullWhenCatalogDocumentDoesNotExist() {
+        every { catalogSnapshot.exists() } returns false
+
+        assertNull(repository.findByBusinessId(BUSINESS_ID))
+    }
+
+    @Test
+    fun shouldReturnEmptyListWhenServicesFieldIsMissing() {
+        every {
+            catalogSnapshot.get(FirestoreConstants.Fields.ServiceCatalog.SERVICES)
+        } returns null
+
+        assertEquals(emptyList(), repository.findByBusinessId(BUSINESS_ID))
     }
 
     private companion object {

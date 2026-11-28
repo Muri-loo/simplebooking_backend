@@ -9,10 +9,13 @@ import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.springframework.test.web.servlet.MockMvc
 import org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete
+import org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get
 import org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath
 import org.springframework.test.web.servlet.result.MockMvcResultMatchers.status
 import org.springframework.test.web.servlet.setup.MockMvcBuilders
+import pt.simplebooking.error.BusinessResourceNotFoundException
 import pt.simplebooking.error.GlobalExceptionHandler
+import pt.simplebooking.models.dto.response.ServiceCatalogResponse
 import pt.simplebooking.service.FirebaseTokenService
 import pt.simplebooking.service.ServiceCatalogService
 
@@ -35,6 +38,45 @@ class ServiceCatalogControllerTest {
             .standaloneSetup(controller)
             .setControllerAdvice(GlobalExceptionHandler())
             .build()
+    }
+
+    @Test
+    fun shouldReturnServiceCatalogForBusiness() {
+        // Arrange
+        every {
+            mockServiceCatalogService.getServiceCatalogByBusinessId("business-123")
+        } returns listOf(
+            ServiceCatalogResponse(id = "service-1", name = "Haircut", price = 13),
+            ServiceCatalogResponse(id = "service-2", name = "Beard", price = 8)
+        )
+
+        // Act & Assert
+        mockMvc.perform(get("/service-catalog/business-123"))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$[0].name").value("Haircut"))
+            .andExpect(jsonPath("$[0].price").value(13))
+            .andExpect(jsonPath("$[1].name").value("Beard"))
+            .andExpect(jsonPath("$[1].price").value(8))
+
+        verify(exactly = 1) {
+            mockServiceCatalogService.getServiceCatalogByBusinessId("business-123")
+        }
+    }
+
+    @Test
+    fun shouldReturnNotFoundWhenServiceCatalogIsMissing() {
+        // Arrange
+        every {
+            mockServiceCatalogService.getServiceCatalogByBusinessId("unknown")
+        } throws BusinessResourceNotFoundException("Service catalog not found")
+
+        // Act & Assert
+        mockMvc.perform(get("/service-catalog/unknown"))
+            .andExpect(status().isNotFound())
+            .andExpect(jsonPath("$.status").value(404))
+            .andExpect(
+                jsonPath("$.message").value("Service catalog not found")
+            )
     }
 
     @Test

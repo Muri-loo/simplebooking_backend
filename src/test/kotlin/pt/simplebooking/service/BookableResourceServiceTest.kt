@@ -8,7 +8,7 @@ import org.junit.jupiter.api.Test
 import pt.simplebooking.error.BusinessResourceNotFoundException
 import pt.simplebooking.error.InvalidRequestException
 import pt.simplebooking.models.bo.BookableResource
-import pt.simplebooking.models.bo.BookableResourceSummary
+import pt.simplebooking.models.dto.response.BookableResourceResponse
 import pt.simplebooking.repository.BookableResourceRepository
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
@@ -51,12 +51,12 @@ class BookableResourceServiceTest {
         // Assert
         assertEquals(
             listOf(
-                BookableResourceSummary(
+                BookableResourceResponse(
                     id = RESOURCE_ID,
                     name = RESOURCE_NAME,
                     photoUrl = PHOTO_URL
                 ),
-                BookableResourceSummary(
+                BookableResourceResponse(
                     id = SECOND_RESOURCE_ID,
                     name = SECOND_RESOURCE_NAME
                 )
@@ -113,7 +113,7 @@ class BookableResourceServiceTest {
         // Assert
         assertEquals(
             listOf(
-                BookableResourceSummary(
+                BookableResourceResponse(
                     id = SECOND_RESOURCE_ID,
                     name = SECOND_RESOURCE_NAME
                 )

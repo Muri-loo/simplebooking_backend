@@ -1,6 +1,7 @@
 package pt.simplebooking.mapper
 
 import org.junit.jupiter.api.Test
+import pt.simplebooking.mapper.firestore.ServiceItemMapper
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 

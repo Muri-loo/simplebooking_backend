@@ -4,6 +4,9 @@ import org.springframework.stereotype.Service
 import pt.simplebooking.config.AppLogger
 import pt.simplebooking.error.BusinessAccessDeniedException
 import pt.simplebooking.error.BusinessResourceNotFoundException
+import pt.simplebooking.error.InvalidRequestException
+import pt.simplebooking.mapper.dto.ServiceCatalogMapper
+import pt.simplebooking.models.dto.response.ServiceCatalogResponse
 import pt.simplebooking.repository.BookableResourceRepository
 import pt.simplebooking.repository.RemoveServiceResult
 import pt.simplebooking.repository.ServiceCatalogRepository
@@ -12,10 +15,32 @@ import pt.simplebooking.repository.ServiceCatalogRepository
 class ServiceCatalogService(
     private val firebaseTokenService: FirebaseTokenService,
     private val bookableResourceRepository: BookableResourceRepository,
-    private val serviceCatalogRepository: ServiceCatalogRepository
+    private val serviceCatalogRepository: ServiceCatalogRepository,
+    private val serviceCatalogMapper: ServiceCatalogMapper
 ) {
 
     private val logger = AppLogger.getLogger(ServiceCatalogService::class.java)
+
+    fun getServiceCatalogByBusinessId(businessId: String): List<ServiceCatalogResponse> {
+        logger.debug("Fetching service catalog for businessId={}", businessId)
+
+        if (businessId.isBlank()) {
+            throw InvalidRequestException("Business ID must not be blank")
+        }
+
+        val services = serviceCatalogRepository.findByBusinessId(businessId)
+            .orEmpty()
+            .filter { service ->
+                service.id != null && service.name != null && service.price != null
+            }
+            .map(serviceCatalogMapper::toDTO)
+
+        return services.ifEmpty {
+            throw BusinessResourceNotFoundException(
+                "No service catalog found for business ID: $businessId"
+            )
+        }
+    }
 
     fun deleteServiceCatalog(serviceId: String, idToken: String) {
         logger.info("Starting service deletion: serviceId={}", serviceId)

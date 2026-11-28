@@ -3,7 +3,7 @@ package pt.simplebooking.repository
 import com.google.cloud.firestore.Firestore
 import org.springframework.stereotype.Repository
 import pt.simplebooking.config.Firestore as FirestoreConstants
-import pt.simplebooking.mapper.BookableResourceMapper
+import pt.simplebooking.mapper.firestore.BookableResourceMapper
 import pt.simplebooking.models.bo.BookableResource
 
 @Repository

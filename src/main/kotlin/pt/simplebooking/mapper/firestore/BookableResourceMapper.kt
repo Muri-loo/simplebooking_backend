@@ -1,4 +1,4 @@
-package pt.simplebooking.mapper
+package pt.simplebooking.mapper.firestore
 
 import com.google.cloud.Timestamp
 import pt.simplebooking.config.Firestore
@@ -6,6 +6,7 @@ import pt.simplebooking.models.bo.BookableResource
 import pt.simplebooking.models.bo.TimeSlot
 import pt.simplebooking.models.bo.WeeklySchedule
 import java.time.Instant
+import kotlin.collections.get
 
 object BookableResourceMapper {
 

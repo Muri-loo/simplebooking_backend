@@ -2,10 +2,10 @@ package pt.simplebooking.service
 
 import com.google.firebase.auth.FirebaseToken
 import io.mockk.every
-import io.mockk.mockk
-import io.mockk.verify
 import io.mockk.just
+import io.mockk.mockk
 import io.mockk.runs
+import io.mockk.verify
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.extension.ExtendWith
@@ -15,7 +15,11 @@ import pt.simplebooking.error.AuthenticationFailedException
 import pt.simplebooking.error.BusinessAccessDeniedException
 import pt.simplebooking.error.BusinessException
 import pt.simplebooking.error.BusinessResourceNotFoundException
+import pt.simplebooking.error.InvalidRequestException
+import pt.simplebooking.mapper.dto.ServiceCatalogMapper
 import pt.simplebooking.models.bo.BookableResource
+import pt.simplebooking.models.bo.ServiceItem
+import pt.simplebooking.models.dto.response.ServiceCatalogResponse
 import pt.simplebooking.repository.BookableResourceRepository
 import pt.simplebooking.repository.RemoveServiceResult
 import pt.simplebooking.repository.ServiceCatalogRepository
@@ -32,6 +36,7 @@ class ServiceCatalogServiceTest {
     private val mockFirebaseTokenService = mockk<FirebaseTokenService>(relaxed = true)
     private val mockBookableResourceRepository = mockk<BookableResourceRepository>()
     private val mockServiceCatalogRepository = mockk<ServiceCatalogRepository>()
+    private val mockServiceCatalogMapper = mockk<ServiceCatalogMapper>()
     private val mockDecodedToken = mockk<FirebaseToken>()
 
     @BeforeEach
@@ -39,8 +44,18 @@ class ServiceCatalogServiceTest {
         service = ServiceCatalogService(
             firebaseTokenService = mockFirebaseTokenService,
             bookableResourceRepository = mockBookableResourceRepository,
-            serviceCatalogRepository = mockServiceCatalogRepository
+            serviceCatalogRepository = mockServiceCatalogRepository,
+            serviceCatalogMapper = mockServiceCatalogMapper
         )
+
+        every { mockServiceCatalogMapper.toDTO(any()) } answers {
+            val item = firstArg<ServiceItem>()
+            ServiceCatalogResponse(
+                id = item.id!!,
+                name = item.name!!,
+                price = item.price!!.toInt()
+            )
+        }
 
         mockAuthentication()
 
@@ -268,6 +283,88 @@ class ServiceCatalogServiceTest {
         }
 
         assertEquals(expectedReason, ex.message)
+    }
+
+    @Test
+    fun shouldReturnServiceSummariesForBusiness() {
+        // Arrange
+        every {
+            mockServiceCatalogRepository.findByBusinessId(BUSINESS_ID)
+        } returns listOf(
+            ServiceItem(id = SERVICE_ID, name = "Haircut", price = 13),
+            ServiceItem(id = "service-2", name = "Beard", price = 8)
+        )
+
+        // Act
+        val summaries = service.getServiceCatalogByBusinessId(BUSINESS_ID)
+
+        // Assert
+        assertEquals(
+            listOf(
+                ServiceCatalogResponse(id = SERVICE_ID, name = "Haircut", price = 13),
+                ServiceCatalogResponse(id = "service-2", name = "Beard", price = 8)
+            ),
+            summaries
+        )
+    }
+
+    @Test
+    fun shouldSkipServicesWithoutNameOrPrice() {
+        // Arrange
+        every {
+            mockServiceCatalogRepository.findByBusinessId(BUSINESS_ID)
+        } returns listOf(
+            ServiceItem(id = "no-name", price = 13),
+            ServiceItem(id = "no-price", name = "Beard"),
+            ServiceItem(id = SERVICE_ID, name = "Haircut", price = 13)
+        )
+
+        // Act
+        val summaries = service.getServiceCatalogByBusinessId(BUSINESS_ID)
+
+        // Assert
+        assertEquals(
+            listOf(ServiceCatalogResponse(id = SERVICE_ID, name = "Haircut", price = 13)),
+            summaries
+        )
+    }
+
+    @Test
+    fun shouldThrowNotFoundWhenServiceCatalogDoesNotExist() {
+        // Arrange
+        every {
+            mockServiceCatalogRepository.findByBusinessId(BUSINESS_ID)
+        } returns null
+
+        // Act & Assert
+        assertFailsWith<BusinessResourceNotFoundException> {
+            service.getServiceCatalogByBusinessId(BUSINESS_ID)
+        }
+    }
+
+    @Test
+    fun shouldThrowNotFoundWhenCatalogHasNoServices() {
+        // Arrange
+        every {
+            mockServiceCatalogRepository.findByBusinessId(BUSINESS_ID)
+        } returns emptyList()
+
+        // Act & Assert
+        assertFailsWith<BusinessResourceNotFoundException> {
+            service.getServiceCatalogByBusinessId(BUSINESS_ID)
+        }
+    }
+
+    @Test
+    fun shouldRejectBlankBusinessIdWhenFetchingCatalog() {
+        // Act & Assert
+        assertFailsWith<InvalidRequestException> {
+            service.getServiceCatalogByBusinessId("   ")
+        }
+
+        verify(exactly = 0) {
+            mockServiceCatalogRepository.findByBusinessId(any())
+        }
     }
 
     private fun mockAuthentication() {

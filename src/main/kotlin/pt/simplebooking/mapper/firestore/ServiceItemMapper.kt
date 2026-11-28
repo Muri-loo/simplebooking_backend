@@ -1,4 +1,4 @@
-package pt.simplebooking.mapper
+package pt.simplebooking.mapper.firestore
 
 import pt.simplebooking.config.Firestore
 import pt.simplebooking.models.bo.ServiceItem
