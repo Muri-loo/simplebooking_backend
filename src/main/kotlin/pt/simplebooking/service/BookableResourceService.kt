@@ -16,10 +16,12 @@ class BookableResourceService(
         }
 
         return bookableResourceRepository.findByBusinessId(businessId)
-            .map { resource ->
+            .mapNotNull { resource ->
+                val id = resource.id ?: return@mapNotNull null
+                val name = resource.name ?: return@mapNotNull null
                 BookableResourceSummary(
-                    id = resource.id,
-                    name = resource.name,
+                    id = id,
+                    name = name,
                     photoUrl = resource.photoUrl
                 )
             }

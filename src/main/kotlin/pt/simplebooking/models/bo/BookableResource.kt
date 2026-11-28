@@ -17,8 +17,8 @@ data class BookableResource(
 )
 
 data class BookableResourceSummary(
-    val id: String? = null,
-    val name: String? = null,
+    val id: String,
+    val name: String,
     val photoUrl: String? = null
 )
 
