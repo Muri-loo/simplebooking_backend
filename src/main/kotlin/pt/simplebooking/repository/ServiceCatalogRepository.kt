@@ -10,10 +10,11 @@ import pt.simplebooking.mapper.ServiceItemMapper
 class ServiceCatalogRepository(
     private val firestore: Firestore
 ) {
-
+    private val collection by lazy {
+        firestore.collection(FirestoreConstants.Collections.SERVICE_CATALOGS)
+    }
     fun removeService(businessId: String, serviceId: String): RemoveServiceResult {
-        val catalogReference = firestore
-            .collection(FirestoreConstants.Collections.SERVICE_CATALOGS)
+        val catalogReference = collection
             .document(businessId)
 
         return firestore.runTransaction<RemoveServiceResult> { transaction ->
@@ -49,9 +50,9 @@ class ServiceCatalogRepository(
                 catalogReference,
                 mapOf(
                     FirestoreConstants.Fields.ServiceCatalog.SERVICES to
-                        updatedServices.map(ServiceItemMapper::toMap),
+                            updatedServices.map(ServiceItemMapper::toMap),
                     FirestoreConstants.Fields.ServiceCatalog.UPDATED_AT to
-                        FieldValue.serverTimestamp()
+                            FieldValue.serverTimestamp()
                 )
             )
 

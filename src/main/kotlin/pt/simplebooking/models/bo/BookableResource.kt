@@ -16,6 +16,12 @@ data class BookableResource(
     val schedule: WeeklySchedule = WeeklySchedule()
 )
 
+data class BookableResourceSummary(
+    val id: String,
+    val name: String,
+    val photoUrl: String? = null
+)
+
 data class WeeklySchedule(
     val monday: List<TimeSlot> = emptyList(),
     val tuesday: List<TimeSlot> = emptyList(),
