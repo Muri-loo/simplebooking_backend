@@ -1,5 +1,6 @@
 package pt.simplebooking.controller
 
+import org.springframework.http.ResponseEntity
 import org.springframework.web.bind.annotation.GetMapping
 import org.springframework.web.bind.annotation.PathVariable
 import org.springframework.web.bind.annotation.RestController
@@ -13,6 +14,8 @@ class BookableResourceController(
     @GetMapping("/bookable-resources/{businessId}")
     fun getBookableResourcesByBusinessId(
         @PathVariable("businessId") businessId: String
-    ): List<BookableResourceSummary> =
-        bookableResourceService.getBookableResourcesByBusinessId(businessId)
+    ): ResponseEntity<List<BookableResourceSummary>> =
+        ResponseEntity.ok(
+            bookableResourceService.getBookableResourcesByBusinessId(businessId)
+        )
 }

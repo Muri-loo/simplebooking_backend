@@ -15,7 +15,10 @@ import pt.simplebooking.error.AuthenticationFailedException
 import pt.simplebooking.error.BusinessAccessDeniedException
 import pt.simplebooking.error.BusinessException
 import pt.simplebooking.error.BusinessResourceNotFoundException
+import pt.simplebooking.error.InvalidRequestException
 import pt.simplebooking.models.bo.BookableResource
+import pt.simplebooking.models.bo.ServiceItem
+import pt.simplebooking.models.bo.ServiceItemSummary
 import pt.simplebooking.repository.BookableResourceRepository
 import pt.simplebooking.repository.RemoveServiceResult
 import pt.simplebooking.repository.ServiceCatalogRepository
@@ -268,6 +271,88 @@ class ServiceCatalogServiceTest {
         }
 
         assertEquals(expectedReason, ex.message)
+    }
+
+    @Test
+    fun shouldReturnServiceSummariesForBusiness() {
+        // Arrange
+        every {
+            mockServiceCatalogRepository.findByBusinessId(BUSINESS_ID)
+        } returns listOf(
+            ServiceItem(id = SERVICE_ID, name = "Haircut", price = 13),
+            ServiceItem(id = "service-2", name = "Beard", price = 8)
+        )
+
+        // Act
+        val summaries = service.getServiceCatalogByBusinessId(BUSINESS_ID)
+
+        // Assert
+        assertEquals(
+            listOf(
+                ServiceItemSummary(name = "Haircut", price = 13),
+                ServiceItemSummary(name = "Beard", price = 8)
+            ),
+            summaries
+        )
+    }
+
+    @Test
+    fun shouldSkipServicesWithoutNameOrPrice() {
+        // Arrange
+        every {
+            mockServiceCatalogRepository.findByBusinessId(BUSINESS_ID)
+        } returns listOf(
+            ServiceItem(id = "no-name", price = 13),
+            ServiceItem(id = "no-price", name = "Beard"),
+            ServiceItem(id = SERVICE_ID, name = "Haircut", price = 13)
+        )
+
+        // Act
+        val summaries = service.getServiceCatalogByBusinessId(BUSINESS_ID)
+
+        // Assert
+        assertEquals(
+            listOf(ServiceItemSummary(name = "Haircut", price = 13)),
+            summaries
+        )
+    }
+
+    @Test
+    fun shouldThrowNotFoundWhenServiceCatalogDoesNotExist() {
+        // Arrange
+        every {
+            mockServiceCatalogRepository.findByBusinessId(BUSINESS_ID)
+        } returns null
+
+        // Act & Assert
+        assertFailsWith<BusinessResourceNotFoundException> {
+            service.getServiceCatalogByBusinessId(BUSINESS_ID)
+        }
+    }
+
+    @Test
+    fun shouldThrowNotFoundWhenCatalogHasNoServices() {
+        // Arrange
+        every {
+            mockServiceCatalogRepository.findByBusinessId(BUSINESS_ID)
+        } returns emptyList()
+
+        // Act & Assert
+        assertFailsWith<BusinessResourceNotFoundException> {
+            service.getServiceCatalogByBusinessId(BUSINESS_ID)
+        }
+    }
+
+    @Test
+    fun shouldRejectBlankBusinessIdWhenFetchingCatalog() {
+        // Act & Assert
+        assertFailsWith<InvalidRequestException> {
+            service.getServiceCatalogByBusinessId("   ")
+        }
+
+        verify(exactly = 0) {
+            mockServiceCatalogRepository.findByBusinessId(any())
+        }
     }
 
     private fun mockAuthentication() {

@@ -5,14 +5,33 @@ import com.google.cloud.firestore.Firestore
 import org.springframework.stereotype.Repository
 import pt.simplebooking.config.Firestore as FirestoreConstants
 import pt.simplebooking.mapper.ServiceItemMapper
+import pt.simplebooking.models.bo.ServiceItem
 
 @Repository
 class ServiceCatalogRepository(
     private val firestore: Firestore
 ) {
+
     private val collection by lazy {
         firestore.collection(FirestoreConstants.Collections.SERVICE_CATALOGS)
     }
+
+    fun findByBusinessId(businessId: String): List<ServiceItem>? {
+        val document = collection
+            .document(businessId)
+            .get()
+            .get()
+
+        if (!document.exists()) {
+            return null
+        }
+
+        return document.get(
+            FirestoreConstants.Fields.ServiceCatalog.SERVICES
+        )?.let(ServiceItemMapper::fromRaw)
+            ?: emptyList()
+    }
+
     fun removeService(businessId: String, serviceId: String): RemoveServiceResult {
         val catalogReference = collection
             .document(businessId)
