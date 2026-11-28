@@ -16,6 +16,7 @@ data class ServiceItem(
 )
 
 data class ServiceItemSummary(
+    val id: String,
     val name: String,
     val price: Int,
 )

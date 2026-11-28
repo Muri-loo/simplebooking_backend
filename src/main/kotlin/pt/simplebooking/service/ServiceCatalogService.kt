@@ -29,9 +29,13 @@ class ServiceCatalogService(
         val services = serviceCatalogRepository.findByBusinessId(businessId)
             .orEmpty()
             .mapNotNull { service ->
+                val id = service.id ?: return@mapNotNull null
                 val name = service.name ?: return@mapNotNull null
                 val price = service.price?.toInt() ?: return@mapNotNull null
-                ServiceItemSummary(name = name, price = price)
+                ServiceItemSummary(
+                    id = id,
+                    name = name,
+                    price = price)
             }
 
         return services.ifEmpty {
