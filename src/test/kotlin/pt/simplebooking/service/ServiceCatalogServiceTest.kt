@@ -2,10 +2,10 @@ package pt.simplebooking.service
 
 import com.google.firebase.auth.FirebaseToken
 import io.mockk.every
-import io.mockk.mockk
-import io.mockk.verify
 import io.mockk.just
+import io.mockk.mockk
 import io.mockk.runs
+import io.mockk.verify
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.extension.ExtendWith
@@ -36,6 +36,7 @@ class ServiceCatalogServiceTest {
     private val mockFirebaseTokenService = mockk<FirebaseTokenService>(relaxed = true)
     private val mockBookableResourceRepository = mockk<BookableResourceRepository>()
     private val mockServiceCatalogRepository = mockk<ServiceCatalogRepository>()
+    private val mockServiceCatalogMapper = mockk<ServiceCatalogMapper>()
     private val mockDecodedToken = mockk<FirebaseToken>()
 
     @BeforeEach
@@ -44,8 +45,17 @@ class ServiceCatalogServiceTest {
             firebaseTokenService = mockFirebaseTokenService,
             bookableResourceRepository = mockBookableResourceRepository,
             serviceCatalogRepository = mockServiceCatalogRepository,
-            serviceCatalogMapper = mockk<ServiceCatalogMapper>()
+            serviceCatalogMapper = mockServiceCatalogMapper
         )
+
+        every { mockServiceCatalogMapper.toDTO(any()) } answers {
+            val item = firstArg<ServiceItem>()
+            ServiceCatalogResponse(
+                id = item.id!!,
+                name = item.name!!,
+                price = item.price!!.toInt()
+            )
+        }
 
         mockAuthentication()
 
