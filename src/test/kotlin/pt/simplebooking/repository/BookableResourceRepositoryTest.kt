@@ -29,6 +29,9 @@ class BookableResourceRepositoryTest {
     private val resourceFuture = mockk<ApiFuture<QuerySnapshot>>()
     private val resourceSnapshot = mockk<QuerySnapshot>()
     private val resourceDocument = mockk<QueryDocumentSnapshot>()
+    private val businessQuery = mockk<Query>()
+    private val businessFuture = mockk<ApiFuture<QuerySnapshot>>()
+    private val businessSnapshot = mockk<QuerySnapshot>()
 
     @BeforeEach
     fun setup() {
@@ -48,6 +51,27 @@ class BookableResourceRepositoryTest {
         every { resourceQuery.limit(1) } returns resourceQuery
         every { resourceQuery.get() } returns resourceFuture
         every { resourceFuture.get() } returns resourceSnapshot
+
+        every {
+            resourceCollection.whereEqualTo(
+                FirestoreConstants.Fields.BookableResource.BUSINESS_ID,
+                BUSINESS_ID
+            )
+        } returns businessQuery
+
+        every {
+            businessQuery.whereEqualTo(
+                FirestoreConstants.Fields.BookableResource.ACTIVE,
+                true
+            )
+        } returns businessQuery
+
+        every {
+            businessQuery.orderBy(FirestoreConstants.Fields.BookableResource.NAME)
+        } returns businessQuery
+
+        every { businessQuery.get() } returns businessFuture
+        every { businessFuture.get() } returns businessSnapshot
     }
 
     @Test
@@ -69,6 +93,24 @@ class BookableResourceRepositoryTest {
         every { resourceSnapshot.documents } returns emptyList()
 
         assertNull(repository.findByUid(USER_ID))
+    }
+
+    @Test
+    fun shouldMapActiveResourcesForBusiness() {
+        every { businessSnapshot.documents } returns listOf(resourceDocument)
+        every { resourceDocument.id } returns RESOURCE_ID
+        every { resourceDocument.data } returns storedDocument
+
+        val resources = repository.findByBusinessId(BUSINESS_ID)
+
+        assertEquals(listOf(expectedResource), resources)
+    }
+
+    @Test
+    fun shouldReturnEmptyListWhenBusinessHasNoResources() {
+        every { businessSnapshot.documents } returns emptyList()
+
+        assertEquals(emptyList(), repository.findByBusinessId(BUSINESS_ID))
     }
 
     private companion object {
