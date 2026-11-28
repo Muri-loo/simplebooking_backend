@@ -13,7 +13,7 @@ import org.springframework.test.web.servlet.setup.MockMvcBuilders
 import pt.simplebooking.error.BusinessResourceNotFoundException
 import pt.simplebooking.error.GlobalExceptionHandler
 import pt.simplebooking.error.InvalidRequestException
-import pt.simplebooking.models.bo.BookableResourceSummary
+import pt.simplebooking.models.dto.response.BookableResourceResponse
 import pt.simplebooking.service.BookableResourceService
 
 class BookableResourceControllerTest {
@@ -38,12 +38,12 @@ class BookableResourceControllerTest {
         every {
             mockBookableResourceService.getBookableResourcesByBusinessId(BUSINESS_ID)
         } returns listOf(
-            BookableResourceSummary(
+            BookableResourceResponse(
                 id = RESOURCE_ID,
                 name = RESOURCE_NAME,
                 photoUrl = PHOTO_URL
             ),
-            BookableResourceSummary(
+            BookableResourceResponse(
                 id = SECOND_RESOURCE_ID,
                 name = SECOND_RESOURCE_NAME
             )

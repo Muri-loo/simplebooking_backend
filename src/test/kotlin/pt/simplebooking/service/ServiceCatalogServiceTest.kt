@@ -16,9 +16,10 @@ import pt.simplebooking.error.BusinessAccessDeniedException
 import pt.simplebooking.error.BusinessException
 import pt.simplebooking.error.BusinessResourceNotFoundException
 import pt.simplebooking.error.InvalidRequestException
+import pt.simplebooking.mapper.dto.ServiceCatalogMapper
 import pt.simplebooking.models.bo.BookableResource
 import pt.simplebooking.models.bo.ServiceItem
-import pt.simplebooking.models.bo.ServiceItemSummary
+import pt.simplebooking.models.dto.response.ServiceCatalogResponse
 import pt.simplebooking.repository.BookableResourceRepository
 import pt.simplebooking.repository.RemoveServiceResult
 import pt.simplebooking.repository.ServiceCatalogRepository
@@ -42,7 +43,8 @@ class ServiceCatalogServiceTest {
         service = ServiceCatalogService(
             firebaseTokenService = mockFirebaseTokenService,
             bookableResourceRepository = mockBookableResourceRepository,
-            serviceCatalogRepository = mockServiceCatalogRepository
+            serviceCatalogRepository = mockServiceCatalogRepository,
+            serviceCatalogMapper = mockk<ServiceCatalogMapper>()
         )
 
         mockAuthentication()
@@ -289,8 +291,8 @@ class ServiceCatalogServiceTest {
         // Assert
         assertEquals(
             listOf(
-                ServiceItemSummary(name = "Haircut", price = 13),
-                ServiceItemSummary(name = "Beard", price = 8)
+                ServiceCatalogResponse(id = SERVICE_ID, name = "Haircut", price = 13),
+                ServiceCatalogResponse(id = "service-2", name = "Beard", price = 8)
             ),
             summaries
         )
@@ -312,7 +314,7 @@ class ServiceCatalogServiceTest {
 
         // Assert
         assertEquals(
-            listOf(ServiceItemSummary(name = "Haircut", price = 13)),
+            listOf(ServiceCatalogResponse(id = SERVICE_ID, name = "Haircut", price = 13)),
             summaries
         )
     }

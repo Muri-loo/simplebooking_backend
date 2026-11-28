@@ -4,7 +4,7 @@ import com.google.cloud.firestore.FieldValue
 import com.google.cloud.firestore.Firestore
 import org.springframework.stereotype.Repository
 import pt.simplebooking.config.Firestore as FirestoreConstants
-import pt.simplebooking.mapper.ServiceItemMapper
+import pt.simplebooking.mapper.firestore.ServiceItemMapper
 import pt.simplebooking.models.bo.ServiceItem
 
 @Repository

@@ -15,7 +15,7 @@ import org.springframework.test.web.servlet.result.MockMvcResultMatchers.status
 import org.springframework.test.web.servlet.setup.MockMvcBuilders
 import pt.simplebooking.error.BusinessResourceNotFoundException
 import pt.simplebooking.error.GlobalExceptionHandler
-import pt.simplebooking.models.bo.ServiceItemSummary
+import pt.simplebooking.models.dto.response.ServiceCatalogResponse
 import pt.simplebooking.service.FirebaseTokenService
 import pt.simplebooking.service.ServiceCatalogService
 
@@ -46,8 +46,8 @@ class ServiceCatalogControllerTest {
         every {
             mockServiceCatalogService.getServiceCatalogByBusinessId("business-123")
         } returns listOf(
-            ServiceItemSummary(name = "Haircut", price = 13),
-            ServiceItemSummary(name = "Beard", price = 8)
+            ServiceCatalogResponse(id = "service-1", name = "Haircut", price = 13),
+            ServiceCatalogResponse(id = "service-2", name = "Beard", price = 8)
         )
 
         // Act & Assert

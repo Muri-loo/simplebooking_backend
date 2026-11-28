@@ -3,6 +3,7 @@ package pt.simplebooking.mapper
 import com.google.cloud.Timestamp
 import org.junit.jupiter.api.Test
 import pt.simplebooking.config.Firestore
+import pt.simplebooking.mapper.firestore.BookableResourceMapper
 import java.time.Instant
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
