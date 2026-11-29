@@ -110,6 +110,7 @@ class GlobalExceptionHandler {
             is ResponseStatusException -> toHttpStatus(cause.statusCode)
             is ErrorResponse -> toHttpStatus(cause.statusCode)
             is HttpMessageNotReadableException -> HttpStatus.BAD_REQUEST
+            is ExternalServiceFailureException -> HttpStatus.BAD_GATEWAY
             is MethodArgumentTypeMismatchException -> HttpStatus.BAD_REQUEST
             else -> HttpStatus.INTERNAL_SERVER_ERROR
         }
