@@ -118,6 +118,7 @@ class BookingServiceTest {
     fun shouldRejectUnknownResource() {
         stubAdminToken()
         every { bookableResourceRepository.findById(RESOURCE_ID) } returns null
+        every { serviceCatalogRepository.findByBusinessId(BUSINESS_ID) } returns null
 
         assertFailsWith<BusinessResourceNotFoundException> {
             service.createBookingAdmin(adminRequest(), decodedToken)
@@ -128,6 +129,7 @@ class BookingServiceTest {
     @Test
     fun shouldRejectResourceFromAnotherBusiness() {
         stubAdminToken()
+        every { serviceCatalogRepository.findByBusinessId(BUSINESS_ID) } returns null
         every { bookableResourceRepository.findById(RESOURCE_ID) } returns
             resource(businessId = "other-business")
 
@@ -140,6 +142,7 @@ class BookingServiceTest {
     @Test
     fun shouldRejectDeletedResource() {
         stubAdminToken()
+        every { serviceCatalogRepository.findByBusinessId(BUSINESS_ID) } returns null
         every { bookableResourceRepository.findById(RESOURCE_ID) } returns
             resource(deletedAt = Instant.parse("2026-01-01T00:00:00Z"))
 

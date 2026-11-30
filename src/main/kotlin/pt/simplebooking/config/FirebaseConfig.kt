@@ -51,11 +51,15 @@ class FirebaseConfig(
 
     companion object {
         private const val PRODUCTION_PROJECT_ID = "barbershopbooking-ff17d"
-        private const val TEST_PROJECT_ID = "simplebooking-ts"
+
+        private val TEST_PROJECT_IDS = setOf(
+            "simplebooking-ts",
+            "simplebooking-ts-db563",
+        )
 
         fun environmentLabel(projectId: String): String = when (projectId) {
             PRODUCTION_PROJECT_ID -> "PRODUCTION"
-            TEST_PROJECT_ID -> "TEST"
+            in TEST_PROJECT_IDS -> "TEST"
             else -> "UNKNOWN"
         }
     }

@@ -1,8 +1,13 @@
 package pt.simplebooking.service
 
 import com.google.firebase.auth.FirebaseToken
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.runBlocking
 import org.springframework.beans.factory.annotation.Value
 import org.springframework.stereotype.Service
+import pt.simplebooking.config.AppLogger
 import pt.simplebooking.config.Firestore
 import pt.simplebooking.error.BookingConflictException
 import pt.simplebooking.error.BusinessAccessDeniedException
@@ -12,6 +17,8 @@ import pt.simplebooking.error.ResourceUnavailableException
 import pt.simplebooking.models.bo.BookableResource
 import pt.simplebooking.models.bo.Booking
 import pt.simplebooking.models.bo.BookingOrigin
+import pt.simplebooking.models.bo.BusinessClosure
+import pt.simplebooking.models.bo.BusinessShop
 import pt.simplebooking.models.bo.ServiceItem
 import pt.simplebooking.models.dto.request.AdminCreateBookingRequest
 import pt.simplebooking.models.dto.request.CreateBookingRequest
@@ -41,34 +48,38 @@ class BookingService(
     private val businessClosureRepository: BusinessClosureRepository,
     @Value($$"${app.business.time-zone:Europe/Lisbon}") private val timeZone: String,
 ) {
+    private val logger = AppLogger.getLogger(BookingService::class.java)
+
     private val zoneId: ZoneId
         get() = ZoneId.of(timeZone)
 
-    fun createBookingUser(data: CreateBookingRequest): CreateBookingResponse {
-        val slot = resolveSlot(
-            businessId = data.businessId,
-            resourceId = data.resourceId,
-            serviceId = data.serviceId,
-            startAt = data.startAt
-        )
+    fun createBookingUser(data: CreateBookingRequest): CreateBookingResponse = runBlocking {
+        val startedAt = System.nanoTime()
+        val slot = resolveCustomerSlot(data)
+        val resolvedAt = System.nanoTime()
 
-        requireWorkingWeekDay(slot)
-        requireDuringProfessionalWorkingHours(slot)
-        requireNonBusinessClosure(slot)
-
-        return createBookingCore(
+        val response = createBookingCore(
             slot = slot,
             customerName = data.customerName,
             customerPhone = data.customerPhone,
             customerEmail = data.customerEmail,
             origin = BookingOrigin.CUSTOMER
         )
+
+        val finishedAt = System.nanoTime()
+        logger.info(
+            "createBooking stages: resolveSlot={} ms, core={} ms, total={} ms",
+            millisBetween(startedAt, resolvedAt),
+            millisBetween(resolvedAt, finishedAt),
+            millisBetween(startedAt, finishedAt)
+        )
+        response
     }
 
     fun createBookingAdmin(
         data: AdminCreateBookingRequest,
         decodedToken: FirebaseToken
-    ): CreateBookingResponse {
+    ): CreateBookingResponse = runBlocking {
         firebaseTokenService.verifyAdminRole(decodedToken)
 
         val businessId = findBusinessId(decodedToken.uid)
@@ -78,14 +89,25 @@ class BookingService(
             businessId = businessId
         )
 
-        val slot = resolveSlot(
-            businessId = businessId,
-            resourceId = data.resourceId,
-            serviceId = data.serviceId,
-            startAt = data.startAt
-        )
+        val slot = coroutineScope {
+            val resource = async(Dispatchers.IO) {
+                bookableResourceRepository.findById(data.resourceId)
+            }
+            val services = async(Dispatchers.IO) {
+                serviceCatalogRepository.findByBusinessId(businessId)
+            }
 
-        return createBookingCore(
+            resolveSlot(
+                businessId = businessId,
+                resourceId = data.resourceId,
+                serviceId = data.serviceId,
+                startAt = data.startAt,
+                resource = resource.await(),
+                services = services.await()
+            )
+        }
+
+        createBookingCore(
             slot = slot,
             customerName = data.customerName,
             customerPhone = data.customerPhone,
@@ -93,6 +115,42 @@ class BookingService(
             origin = BookingOrigin.ADMIN
         )
     }
+
+    /**
+     * The four reads are independent, so they run concurrently. Because they
+     * live in one [coroutineScope], a validation failure cancels the reads that
+     * are still in flight instead of leaving them orphaned.
+     */
+    private suspend fun resolveCustomerSlot(data: CreateBookingRequest): BookingSlot =
+        coroutineScope {
+            val resource = async(Dispatchers.IO) {
+                bookableResourceRepository.findById(data.resourceId)
+            }
+            val services = async(Dispatchers.IO) {
+                serviceCatalogRepository.findByBusinessId(data.businessId)
+            }
+            val business = async(Dispatchers.IO) {
+                businessRepository.findById(data.businessId)
+            }
+            val closures = async(Dispatchers.IO) {
+                businessClosureRepository.findByBusinessId(data.businessId)
+            }
+
+            val slot = resolveSlot(
+                businessId = data.businessId,
+                resourceId = data.resourceId,
+                serviceId = data.serviceId,
+                startAt = data.startAt,
+                resource = resource.await(),
+                services = services.await()
+            )
+
+            requireWorkingWeekDay(slot)
+            requireDuringProfessionalWorkingHours(slot)
+            requireNonBusinessClosure(slot, business.await(), closures.await())
+
+            slot
+        }
 
     /**
      * Everything both entry points do after their own rules passed: the
@@ -105,30 +163,39 @@ class BookingService(
         customerEmail: String?,
         origin: BookingOrigin
     ): CreateBookingResponse {
+        val availabilityStartedAt = System.nanoTime()
         requireNoAvailabilityException(slot.resourceId, slot.startAt, slot.endAt)
+        val availabilityFinishedAt = System.nanoTime()
 
         val now = Instant.now()
-        val bookingId = when (
-            val result = bookingRepository.create(
-                Booking(
-                    businessId = slot.businessId,
-                    resourceId = slot.resourceId,
-                    serviceId = slot.serviceId,
-                    serviceName = slot.service.name,
-                    customerName = customerName,
-                    customerPhone = customerPhone,
-                    customerEmail = customerEmail,
-                    origin = origin,
-                    startAt = slot.startAt,
-                    durationMinutes = slot.durationMinutes,
-                    listPrice = slot.service.price,
-                    discount = 0,
-                    deletedAt = null,
-                    createdAt = now,
-                    updatedAt = now
-                )
+        val result = bookingRepository.create(
+            Booking(
+                businessId = slot.businessId,
+                resourceId = slot.resourceId,
+                serviceId = slot.serviceId,
+                serviceName = slot.service.name,
+                customerName = customerName,
+                customerPhone = customerPhone,
+                customerEmail = customerEmail,
+                origin = origin,
+                startAt = slot.startAt,
+                durationMinutes = slot.durationMinutes,
+                listPrice = slot.service.price,
+                discount = 0,
+                deletedAt = null,
+                createdAt = now,
+                updatedAt = now
             )
-        ) {
+        )
+        val transactionFinishedAt = System.nanoTime()
+
+        logger.info(
+            "booking core stages: availability={} ms, transaction={} ms",
+            millisBetween(availabilityStartedAt, availabilityFinishedAt),
+            millisBetween(availabilityFinishedAt, transactionFinishedAt)
+        )
+
+        val bookingId = when (result) {
             is CreateBookingResult.Created -> result.bookingId
             is CreateBookingResult.Conflict -> throw BookingConflictException(
                 "Resource ${slot.resourceId} is already booked starting at " +
@@ -142,14 +209,19 @@ class BookingService(
         )
     }
 
+    private fun millisBetween(from: Long, to: Long): Long =
+        (to - from) / NANOS_PER_MILLISECOND
+
     private fun resolveSlot(
         businessId: String,
         resourceId: String,
         serviceId: String,
-        startAt: Instant
+        startAt: Instant,
+        resource: BookableResource?,
+        services: List<ServiceItem>?
     ): BookingSlot {
-        val resource = requireResource(businessId, resourceId)
-        val service = requireService(businessId, serviceId)
+        val resolvedResource = requireResource(businessId, resourceId, resource)
+        val service = requireService(serviceId, services)
         val durationMinutes = service.durationMinutes
 
         if (durationMinutes == null || durationMinutes <= 0) {
@@ -169,7 +241,7 @@ class BookingService(
 
         return BookingSlot(
             businessId = businessId,
-            resource = resource,
+            resource = resolvedResource,
             service = service,
             durationMinutes = durationMinutes,
             start = startAt.atZone(zoneId),
@@ -201,9 +273,11 @@ class BookingService(
         }
     }
 
-    private fun requireNonBusinessClosure(slot: BookingSlot) {
-        val business = businessRepository.findById(slot.businessId)
-
+    private fun requireNonBusinessClosure(
+        slot: BookingSlot,
+        business: BusinessShop?,
+        closures: List<BusinessClosure>
+    ) {
         if (business == null || business.deletedAt != null) {
             throw BusinessResourceNotFoundException(
                 "Business ${slot.businessId} was not found"
@@ -213,8 +287,8 @@ class BookingService(
         val reason = when {
             business.isClosedOn(slot.date.dayOfWeek.value % DAYS_PER_WEEK) ->
                 "closed on ${slot.date.dayOfWeek}"
-            businessClosureRepository.findByBusinessId(slot.businessId)
-                .any { it.covers(slot.date) } -> "closed by a business closure on ${slot.date}"
+            closures.any { it.covers(slot.date) } ->
+                "closed by a business closure on ${slot.date}"
             else -> null
         }
 
@@ -256,9 +330,11 @@ class BookingService(
         }
     }
 
-    private fun requireResource(businessId: String, resourceId: String): BookableResource {
-        val resource = bookableResourceRepository.findById(resourceId)
-
+    private fun requireResource(
+        businessId: String,
+        resourceId: String,
+        resource: BookableResource?
+    ): BookableResource {
         if (
             resource == null ||
             resource.businessId != businessId ||
@@ -270,10 +346,8 @@ class BookingService(
         return resource
     }
 
-    private fun requireService(businessId: String, serviceId: String): ServiceItem {
-        val service = serviceCatalogRepository
-            .findByBusinessId(businessId)
-            ?.firstOrNull { it.id == serviceId }
+    private fun requireService(serviceId: String, services: List<ServiceItem>?): ServiceItem {
+        val service = services?.firstOrNull { it.id == serviceId }
 
         if (service == null) {
             throw BusinessResourceNotFoundException("Service $serviceId was not found")
@@ -320,6 +394,7 @@ class BookingService(
         const val MINUTES_PER_HOUR = 60
         const val DAYS_PER_WEEK = 7
         const val BOOKING_CONFIRMED = "CONFIRMED"
+        const val NANOS_PER_MILLISECOND = 1_000_000L
 
         const val REASON_OUTSIDE_WORKING_HOURS = "outside professional working hours"
     }
