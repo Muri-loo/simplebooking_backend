@@ -64,6 +64,8 @@ class BookingServiceTest {
         assertEquals(FUTURE_START, created.captured.startAt)
         assertEquals(30, created.captured.durationMinutes)
         assertEquals(20, created.captured.listPrice)
+        assertEquals(0, created.captured.discount)
+        assertEquals(null, created.captured.deletedAt)
         assertEquals(BookingOrigin.ADMIN, created.captured.origin)
     }
 

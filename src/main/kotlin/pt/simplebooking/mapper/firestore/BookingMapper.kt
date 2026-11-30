@@ -17,7 +17,9 @@ object BookingMapper {
         customerName = map.string(Firestore.Fields.Booking.CUSTOMER_NAME),
         customerEmail = map.string(Firestore.Fields.Booking.CUSTOMER_EMAIL),
         customerPhone = map.string(Firestore.Fields.Booking.CUSTOMER_PHONE),
-        origin = map.string(Firestore.Fields.Booking.ORIGIN)?.let(BookingOrigin::valueOf),
+        origin = map.string(Firestore.Fields.Booking.ORIGIN)?.let { value ->
+            BookingOrigin.entries.firstOrNull { it.value.equals(value, ignoreCase = true) }
+        },
         startAt = map.instant(Firestore.Fields.Booking.START_AT),
         durationMinutes = (map[Firestore.Fields.Booking.DURATION_MINUTES] as? Number)?.toInt(),
         listPrice = map[Firestore.Fields.Booking.LIST_PRICE] as? Number,
@@ -35,7 +37,7 @@ object BookingMapper {
         putIfPresent(Firestore.Fields.Booking.CUSTOMER_NAME, booking.customerName)
         putIfPresent(Firestore.Fields.Booking.CUSTOMER_EMAIL, booking.customerEmail)
         putIfPresent(Firestore.Fields.Booking.CUSTOMER_PHONE, booking.customerPhone)
-        putIfPresent(Firestore.Fields.Booking.ORIGIN, booking.origin?.name)
+        putIfPresent(Firestore.Fields.Booking.ORIGIN, booking.origin?.value)
         putIfPresent(Firestore.Fields.Booking.START_AT, booking.startAt?.toTimestamp())
         putIfPresent(Firestore.Fields.Booking.DURATION_MINUTES, booking.durationMinutes)
         putIfPresent(Firestore.Fields.Booking.LIST_PRICE, booking.listPrice)

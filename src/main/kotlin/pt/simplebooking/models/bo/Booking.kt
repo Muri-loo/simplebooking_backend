@@ -28,7 +28,7 @@ data class Booking(
     }
 }
 
-enum class BookingOrigin {
-    ADMIN,
-    CUSTOMER
+enum class BookingOrigin(val value: String) {
+    ADMIN("admin"),
+    CUSTOMER("customer")
 }

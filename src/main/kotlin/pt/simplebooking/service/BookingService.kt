@@ -76,6 +76,8 @@ class BookingService(
                     startAt = startAt,
                     durationMinutes = durationMinutes,
                     listPrice = service.price,
+                    discount = 0,
+                    deletedAt = null,
                     createdAt = now,
                     updatedAt = now
                 )
