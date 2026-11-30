@@ -104,6 +104,8 @@ class GlobalExceptionHandler {
     private fun resolveStatus(cause: Throwable): HttpStatus {
         return when (cause) {
             is BusinessResourceNotFoundException -> HttpStatus.NOT_FOUND
+            is BookingConflictException -> HttpStatus.CONFLICT
+            is ResourceUnavailableException -> HttpStatus.CONFLICT
             is BusinessAccessDeniedException -> HttpStatus.FORBIDDEN
             is AuthenticationFailedException -> HttpStatus.UNAUTHORIZED
             is InvalidRequestException -> HttpStatus.BAD_REQUEST

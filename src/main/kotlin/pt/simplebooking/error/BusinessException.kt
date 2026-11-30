@@ -21,3 +21,7 @@ class AuthenticationFailedException(
 class BusinessAccessDeniedException(message: String) : BusinessException(message)
 
 class BusinessResourceNotFoundException(message: String) : BusinessException(message)
+
+class BookingConflictException(message: String) : BusinessException(message)
+
+class ResourceUnavailableException(message: String) : BusinessException(message)
