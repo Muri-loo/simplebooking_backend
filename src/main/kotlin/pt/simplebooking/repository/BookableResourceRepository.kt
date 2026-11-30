@@ -30,6 +30,22 @@ class BookableResourceRepository(
         )
     }
 
+    fun findById(resourceId: String): BookableResource? {
+        val document = collection
+            .document(resourceId)
+            .get()
+            .get()
+
+        if (!document.exists()) {
+            return null
+        }
+
+        return BookableResourceMapper.fromMap(
+            id = document.id,
+            map = document.data.orEmpty()
+        )
+    }
+
     fun findByBusinessId(businessId: String): List<BookableResource> {
         val query = collection
             .whereEqualTo(FirestoreConstants.Fields.BookableResource.BUSINESS_ID, businessId)

@@ -31,7 +31,8 @@ import pt.simplebooking.config.TraceIdFilter
     properties = [
         "app.cors.allowed-origins=http://localhost:5173",
         "app.firebase.project-id=simplebooking-ts",
-        "app.logging.trace-project-id=test-project"
+        "app.logging.trace-project-id=test-project",
+        "app.turnstile.secret-key=test-secret"
     ]
 )
 @AutoConfigureMockMvc
