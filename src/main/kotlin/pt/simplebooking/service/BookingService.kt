@@ -2,6 +2,7 @@ package pt.simplebooking.service
 
 import com.google.firebase.auth.FirebaseToken
 import org.springframework.stereotype.Service
+import pt.simplebooking.config.Firestore
 import pt.simplebooking.error.BookingConflictException
 import pt.simplebooking.error.BusinessAccessDeniedException
 import pt.simplebooking.error.BusinessResourceNotFoundException
@@ -55,6 +56,7 @@ class BookingService(
         val durationMinutes = requireDuration(data.serviceId, service)
 
         val startAt = data.startAt
+        requireCalendarSlot(startAt)
         val endAt = startAt.plusSeconds(durationMinutes.toLong() * SECONDS_PER_MINUTE)
 
         requireSlotAvailable(data.resourceId, startAt, endAt)
@@ -154,6 +156,17 @@ class BookingService(
         }
 
         return durationMinutes
+    }
+
+    private fun requireCalendarSlot(startAt: Instant) {
+        val slotMinutes = Firestore.Limits.CALENDAR_SLOT_MINUTES
+        val slotSeconds = slotMinutes * SECONDS_PER_MINUTE
+
+        if (startAt.nano != 0 || startAt.epochSecond % slotSeconds != 0L) {
+            throw InvalidRequestException(
+                "Invalid hour format: booking start must be a multiple of $slotMinutes minutes"
+            )
+        }
     }
 
     private companion object {

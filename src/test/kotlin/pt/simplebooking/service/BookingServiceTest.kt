@@ -160,6 +160,24 @@ class BookingServiceTest {
     }
 
     @Test
+    fun shouldRejectStartTimeOutsideCalendarFrame() {
+        stubResourceAndService()
+
+        val ex = assertFailsWith<InvalidRequestException> {
+            service.createBookingAdmin(
+                adminRequest(startAt = Instant.parse("2027-01-01T10:07:00Z")),
+                decodedToken
+            )
+        }
+
+        assertEquals(
+            "Invalid hour format: booking start must be a multiple of 15 minutes",
+            ex.message
+        )
+        verify(exactly = 0) { bookingRepository.create(any()) }
+    }
+
+    @Test
     fun shouldRejectSlotCoveredByAvailabilityException() {
         stubResourceAndService()
         every {

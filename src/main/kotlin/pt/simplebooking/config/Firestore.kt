@@ -13,6 +13,7 @@ object Firestore {
          * maximum duration before it.
          */
         val MAX_BOOKING_DURATION: Duration = Duration.ofHours(4)
+        const val CALENDAR_SLOT_MINUTES = 15
     }
 
     object Collections {
