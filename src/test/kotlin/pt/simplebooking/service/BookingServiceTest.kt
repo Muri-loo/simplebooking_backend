@@ -23,6 +23,7 @@ import pt.simplebooking.models.dto.request.CreateBookingRequest
 import pt.simplebooking.repository.AvailabilityExceptionRepository
 import pt.simplebooking.repository.BookableResourceRepository
 import pt.simplebooking.repository.BookingRepository
+import pt.simplebooking.repository.CreateBookingResult
 import pt.simplebooking.repository.ServiceCatalogRepository
 import java.time.Instant
 import kotlin.test.assertEquals
@@ -75,7 +76,7 @@ class BookingServiceTest {
         val start = slot<Instant>()
         val end = slot<Instant>()
         verify(exactly = 1) {
-            bookingRepository.findConflictingBooking(
+            availabilityExceptionRepository.findConflictingException(
                 RESOURCE_ID,
                 capture(start),
                 capture(end)
@@ -200,14 +201,13 @@ class BookingServiceTest {
     }
 
     @Test
-    fun shouldRejectSlotWithConflictingBooking() {
+    fun shouldRejectSlotWithConflictingBookingDetectedDuringCreation() {
         stubResourceAndService()
         every {
             availabilityExceptionRepository.findConflictingException(any(), any(), any())
         } returns null
-        every {
-            bookingRepository.findConflictingBooking(any(), any(), any())
-        } returns Booking(id = "booking-0", startAt = FUTURE_START)
+        every { bookingRepository.create(any()) } returns
+            CreateBookingResult.Conflict(FUTURE_START)
 
         val ex = assertFailsWith<BookingConflictException> {
             service.createBookingAdmin(adminRequest(), decodedToken)
@@ -217,7 +217,7 @@ class BookingServiceTest {
             "Resource $RESOURCE_ID is already booked starting at $FUTURE_START",
             ex.message
         )
-        verify(exactly = 0) { bookingRepository.create(any()) }
+        verify(exactly = 1) { bookingRepository.create(any()) }
     }
 
     @Test
@@ -264,10 +264,8 @@ class BookingServiceTest {
         every {
             availabilityExceptionRepository.findConflictingException(any(), any(), any())
         } returns null
-        every {
-            bookingRepository.findConflictingBooking(any(), any(), any())
-        } returns null
-        every { bookingRepository.create(any()) } returns BOOKING_ID
+        every { bookingRepository.create(any()) } returns
+            CreateBookingResult.Created(BOOKING_ID)
     }
 
     private fun stubAdminToken() {

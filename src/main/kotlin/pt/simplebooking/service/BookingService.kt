@@ -17,6 +17,7 @@ import pt.simplebooking.models.dto.response.CreateBookingResponse
 import pt.simplebooking.repository.AvailabilityExceptionRepository
 import pt.simplebooking.repository.BookableResourceRepository
 import pt.simplebooking.repository.BookingRepository
+import pt.simplebooking.repository.CreateBookingResult
 import pt.simplebooking.repository.ServiceCatalogRepository
 import java.time.Instant
 
@@ -59,25 +60,33 @@ class BookingService(
         requireCalendarSlot(startAt)
         val endAt = startAt.plusSeconds(durationMinutes.toLong() * SECONDS_PER_MINUTE)
 
-        requireSlotAvailable(data.resourceId, startAt, endAt)
+        requireNoAvailabilityException(data.resourceId, startAt, endAt)
 
         val now = Instant.now()
-        val bookingId = bookingRepository.create(
-            Booking(
-                businessId = businessId,
-                resourceId = data.resourceId,
-                serviceId = data.serviceId,
-                serviceName = service.name,
-                customerName = data.customerName,
-                customerPhone = data.customerPhone,
-                origin = BookingOrigin.ADMIN,
-                startAt = startAt,
-                durationMinutes = durationMinutes,
-                listPrice = service.price,
-                createdAt = now,
-                updatedAt = now
+        val bookingId = when (
+            val result = bookingRepository.create(
+                Booking(
+                    businessId = businessId,
+                    resourceId = data.resourceId,
+                    serviceId = data.serviceId,
+                    serviceName = service.name,
+                    customerName = data.customerName,
+                    customerPhone = data.customerPhone,
+                    origin = BookingOrigin.ADMIN,
+                    startAt = startAt,
+                    durationMinutes = durationMinutes,
+                    listPrice = service.price,
+                    createdAt = now,
+                    updatedAt = now
+                )
             )
-        )
+        ) {
+            is CreateBookingResult.Created -> result.bookingId
+            is CreateBookingResult.Conflict -> throw BookingConflictException(
+                "Resource ${data.resourceId} is already booked starting at " +
+                    result.conflictingStartAt
+            )
+        }
 
         return CreateBookingResponse(
             bookingId = bookingId,
@@ -97,7 +106,11 @@ class BookingService(
             )
     }
 
-    private fun requireSlotAvailable(resourceId: String, startAt: Instant, endAt: Instant) {
+    private fun requireNoAvailabilityException(
+        resourceId: String,
+        startAt: Instant,
+        endAt: Instant,
+    ) {
         val exception = availabilityExceptionRepository.findConflictingException(
             resourceId = resourceId,
             startAt = startAt,
@@ -108,18 +121,6 @@ class BookingService(
             val reason = exception.reason?.let { ": $it" } ?: ""
             throw ResourceUnavailableException(
                 "Resource $resourceId is unavailable for the requested slot$reason"
-            )
-        }
-
-        val conflict = bookingRepository.findConflictingBooking(
-            resourceId = resourceId,
-            startAt = startAt,
-            endAt = endAt
-        )
-
-        if (conflict != null) {
-            throw BookingConflictException(
-                "Resource $resourceId is already booked starting at ${conflict.startAt}"
             )
         }
     }
