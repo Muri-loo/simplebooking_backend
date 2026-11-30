@@ -1,6 +1,7 @@
 package pt.simplebooking.service
 
 import com.google.firebase.auth.FirebaseToken
+import org.springframework.beans.factory.annotation.Value
 import org.springframework.stereotype.Service
 import pt.simplebooking.config.Firestore
 import pt.simplebooking.error.BookingConflictException
@@ -8,6 +9,7 @@ import pt.simplebooking.error.BusinessAccessDeniedException
 import pt.simplebooking.error.BusinessResourceNotFoundException
 import pt.simplebooking.error.InvalidRequestException
 import pt.simplebooking.error.ResourceUnavailableException
+import pt.simplebooking.models.bo.BookableResource
 import pt.simplebooking.models.bo.Booking
 import pt.simplebooking.models.bo.BookingOrigin
 import pt.simplebooking.models.bo.ServiceItem
@@ -17,24 +19,49 @@ import pt.simplebooking.models.dto.response.CreateBookingResponse
 import pt.simplebooking.repository.AvailabilityExceptionRepository
 import pt.simplebooking.repository.BookableResourceRepository
 import pt.simplebooking.repository.BookingRepository
+import pt.simplebooking.repository.BusinessClosureRepository
+import pt.simplebooking.repository.BusinessRepository
 import pt.simplebooking.repository.CreateBookingResult
 import pt.simplebooking.repository.ServiceCatalogRepository
+import java.time.DayOfWeek
 import java.time.Instant
+import java.time.LocalDate
+import java.time.ZoneId
+import java.time.ZonedDateTime
 
 @Service
+@Suppress("LongParameterList", "TooManyFunctions")
 class BookingService(
     private val firebaseTokenService: FirebaseTokenService,
     private val bookableResourceRepository: BookableResourceRepository,
     private val serviceCatalogRepository: ServiceCatalogRepository,
     private val bookingRepository: BookingRepository,
     private val availabilityExceptionRepository: AvailabilityExceptionRepository,
+    private val businessRepository: BusinessRepository,
+    private val businessClosureRepository: BusinessClosureRepository,
+    @Value($$"${app.business.time-zone:Europe/Lisbon}") private val timeZone: String,
 ) {
-    @Suppress("UnusedParameter")
-    fun createBookingUser(data: CreateBookingRequest): CreateBookingResponse {
+    private val zoneId: ZoneId
+        get() = ZoneId.of(timeZone)
 
-        return CreateBookingResponse(
-            bookingId = " TODO()",
-            status = ""
+    fun createBookingUser(data: CreateBookingRequest): CreateBookingResponse {
+        val slot = resolveSlot(
+            businessId = data.businessId,
+            resourceId = data.resourceId,
+            serviceId = data.serviceId,
+            startAt = data.startAt
+        )
+
+        requireWorkingWeekDay(slot)
+        requireDuringProfessionalWorkingHours(slot)
+        requireNonBusinessClosure(slot)
+
+        return createBookingCore(
+            slot = slot,
+            customerName = data.customerName,
+            customerPhone = data.customerPhone,
+            customerEmail = data.customerEmail,
+            origin = BookingOrigin.CUSTOMER
         )
     }
 
@@ -42,7 +69,6 @@ class BookingService(
         data: AdminCreateBookingRequest,
         decodedToken: FirebaseToken
     ): CreateBookingResponse {
-
         firebaseTokenService.verifyAdminRole(decodedToken)
 
         val businessId = findBusinessId(decodedToken.uid)
@@ -52,30 +78,50 @@ class BookingService(
             businessId = businessId
         )
 
-        requireResource(businessId, data.resourceId)
-        val service = requireService(businessId, data.serviceId)
-        val durationMinutes = requireDuration(data.serviceId, service)
+        val slot = resolveSlot(
+            businessId = businessId,
+            resourceId = data.resourceId,
+            serviceId = data.serviceId,
+            startAt = data.startAt
+        )
 
-        val startAt = data.startAt
-        requireCalendarSlot(startAt)
-        val endAt = startAt.plusSeconds(durationMinutes.toLong() * SECONDS_PER_MINUTE)
+        return createBookingCore(
+            slot = slot,
+            customerName = data.customerName,
+            customerPhone = data.customerPhone,
+            customerEmail = null,
+            origin = BookingOrigin.ADMIN
+        )
+    }
 
-        requireNoAvailabilityException(data.resourceId, startAt, endAt)
+    /**
+     * Everything both entry points do after their own rules passed: the
+     * availability exception check and the booking creation itself.
+     */
+    private fun createBookingCore(
+        slot: BookingSlot,
+        customerName: String?,
+        customerPhone: String?,
+        customerEmail: String?,
+        origin: BookingOrigin
+    ): CreateBookingResponse {
+        requireNoAvailabilityException(slot.resourceId, slot.startAt, slot.endAt)
 
         val now = Instant.now()
         val bookingId = when (
             val result = bookingRepository.create(
                 Booking(
-                    businessId = businessId,
-                    resourceId = data.resourceId,
-                    serviceId = data.serviceId,
-                    serviceName = service.name,
-                    customerName = data.customerName,
-                    customerPhone = data.customerPhone,
-                    origin = BookingOrigin.ADMIN,
-                    startAt = startAt,
-                    durationMinutes = durationMinutes,
-                    listPrice = service.price,
+                    businessId = slot.businessId,
+                    resourceId = slot.resourceId,
+                    serviceId = slot.serviceId,
+                    serviceName = slot.service.name,
+                    customerName = customerName,
+                    customerPhone = customerPhone,
+                    customerEmail = customerEmail,
+                    origin = origin,
+                    startAt = slot.startAt,
+                    durationMinutes = slot.durationMinutes,
+                    listPrice = slot.service.price,
                     discount = 0,
                     deletedAt = null,
                     createdAt = now,
@@ -85,7 +131,7 @@ class BookingService(
         ) {
             is CreateBookingResult.Created -> result.bookingId
             is CreateBookingResult.Conflict -> throw BookingConflictException(
-                "Resource ${data.resourceId} is already booked starting at " +
+                "Resource ${slot.resourceId} is already booked starting at " +
                     result.conflictingStartAt
             )
         }
@@ -94,6 +140,89 @@ class BookingService(
             bookingId = bookingId,
             status = BOOKING_CONFIRMED
         )
+    }
+
+    private fun resolveSlot(
+        businessId: String,
+        resourceId: String,
+        serviceId: String,
+        startAt: Instant
+    ): BookingSlot {
+        val resource = requireResource(businessId, resourceId)
+        val service = requireService(businessId, serviceId)
+        val durationMinutes = service.durationMinutes
+
+        if (durationMinutes == null || durationMinutes <= 0) {
+            throw InvalidRequestException("Service $serviceId has no valid duration")
+        }
+
+        val slotMinutes = Firestore.Limits.CALENDAR_SLOT_MINUTES
+        val slotSeconds = slotMinutes * SECONDS_PER_MINUTE
+
+        if (startAt.nano != 0 || startAt.epochSecond % slotSeconds != 0L) {
+            throw InvalidRequestException(
+                "Invalid hour format: booking start must be a multiple of $slotMinutes minutes"
+            )
+        }
+
+        val endAt = startAt.plusSeconds(durationMinutes.toLong() * SECONDS_PER_MINUTE)
+
+        return BookingSlot(
+            businessId = businessId,
+            resource = resource,
+            service = service,
+            durationMinutes = durationMinutes,
+            start = startAt.atZone(zoneId),
+            end = endAt.atZone(zoneId)
+        )
+    }
+
+    private fun requireWorkingWeekDay(slot: BookingSlot) {
+        if (slot.resource.schedule.slotsFor(slot.dayOfWeek).isEmpty()) {
+            throw ResourceUnavailableException(
+                "Resource ${slot.resourceId} is unavailable for the requested slot: " +
+                    "does not work on ${slot.dayOfWeek}"
+            )
+        }
+    }
+
+    private fun requireDuringProfessionalWorkingHours(slot: BookingSlot) {
+        val insideWorkingHours = slot.resource.schedule.covers(
+            dayOfWeek = slot.dayOfWeek,
+            startMinute = slot.startMinute,
+            endMinute = slot.endMinute
+        )
+
+        if (!insideWorkingHours) {
+            throw ResourceUnavailableException(
+                "Resource ${slot.resourceId} is unavailable for the requested slot: " +
+                    REASON_OUTSIDE_WORKING_HOURS
+            )
+        }
+    }
+
+    private fun requireNonBusinessClosure(slot: BookingSlot) {
+        val business = businessRepository.findById(slot.businessId)
+
+        if (business == null || business.deletedAt != null) {
+            throw BusinessResourceNotFoundException(
+                "Business ${slot.businessId} was not found"
+            )
+        }
+
+        val reason = when {
+            business.isClosedOn(slot.date.dayOfWeek.value % DAYS_PER_WEEK) ->
+                "closed on ${slot.date.dayOfWeek}"
+            businessClosureRepository.findByBusinessId(slot.businessId)
+                .any { it.covers(slot.date) } -> "closed by a business closure on ${slot.date}"
+            else -> null
+        }
+
+        if (reason != null) {
+            throw ResourceUnavailableException(
+                "Business ${slot.businessId} is unavailable for the requested slot: $reason"
+            )
+        }
     }
 
     private fun findBusinessId(uid: String): String {
@@ -127,7 +256,7 @@ class BookingService(
         }
     }
 
-    private fun requireResource(businessId: String, resourceId: String) {
+    private fun requireResource(businessId: String, resourceId: String): BookableResource {
         val resource = bookableResourceRepository.findById(resourceId)
 
         if (
@@ -137,6 +266,8 @@ class BookingService(
         ) {
             throw BusinessResourceNotFoundException("Resource $resourceId was not found")
         }
+
+        return resource
     }
 
     private fun requireService(businessId: String, serviceId: String): ServiceItem {
@@ -151,29 +282,45 @@ class BookingService(
         return service
     }
 
-    private fun requireDuration(serviceId: String, service: ServiceItem): Int {
-        val durationMinutes = service.durationMinutes
+    private data class BookingSlot(
+        val businessId: String,
+        val resource: BookableResource,
+        val service: ServiceItem,
+        val durationMinutes: Int,
+        val start: ZonedDateTime,
+        val end: ZonedDateTime
+    ) {
+        val resourceId: String
+            get() = resource.id.orEmpty()
 
-        if (durationMinutes == null || durationMinutes <= 0) {
-            throw InvalidRequestException("Service $serviceId has no valid duration")
-        }
+        val serviceId: String
+            get() = service.id.orEmpty()
 
-        return durationMinutes
-    }
+        val startAt: Instant
+            get() = start.toInstant()
 
-    private fun requireCalendarSlot(startAt: Instant) {
-        val slotMinutes = Firestore.Limits.CALENDAR_SLOT_MINUTES
-        val slotSeconds = slotMinutes * SECONDS_PER_MINUTE
+        val endAt: Instant
+            get() = end.toInstant()
 
-        if (startAt.nano != 0 || startAt.epochSecond % slotSeconds != 0L) {
-            throw InvalidRequestException(
-                "Invalid hour format: booking start must be a multiple of $slotMinutes minutes"
-            )
-        }
+        val date: LocalDate
+            get() = start.toLocalDate()
+
+        val dayOfWeek: DayOfWeek
+            get() = start.dayOfWeek
+
+        val startMinute: Int
+            get() = start.hour * MINUTES_PER_HOUR + start.minute
+
+        val endMinute: Int
+            get() = end.hour * MINUTES_PER_HOUR + end.minute
     }
 
     private companion object {
         const val SECONDS_PER_MINUTE = 60L
+        const val MINUTES_PER_HOUR = 60
+        const val DAYS_PER_WEEK = 7
         const val BOOKING_CONFIRMED = "CONFIRMED"
+
+        const val REASON_OUTSIDE_WORKING_HOURS = "outside professional working hours"
     }
 }
