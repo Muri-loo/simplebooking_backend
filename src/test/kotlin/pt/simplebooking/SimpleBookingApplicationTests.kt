@@ -32,7 +32,8 @@ import pt.simplebooking.config.TraceIdFilter
         "app.cors.allowed-origins=http://localhost:5173",
         "app.firebase.project-id=simplebooking-ts",
         "app.logging.trace-project-id=test-project",
-        "app.turnstile.secret-key=test-secret"
+        "app.turnstile.secret-key=test-secret",
+        "SWAGGER_ENABLED=true"
     ]
 )
 @AutoConfigureMockMvc
@@ -54,6 +55,11 @@ class SimpleBookingApplicationTests {
     @Test
     fun contextLoads() {
         assertTrue(true)
+    }
+
+    @Test
+    fun shouldExposeOpenApiDocsWhenSwaggerIsEnabled() {
+        mockMvc.perform(get("/v3/api-docs")).andExpect(status().isOk)
     }
 
     @Test
