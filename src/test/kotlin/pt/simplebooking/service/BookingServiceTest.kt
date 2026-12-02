@@ -17,15 +17,22 @@ import pt.simplebooking.models.bo.AvailabilityException
 import pt.simplebooking.models.bo.BookableResource
 import pt.simplebooking.models.bo.Booking
 import pt.simplebooking.models.bo.BookingOrigin
+import pt.simplebooking.models.bo.BusinessClosure
+import pt.simplebooking.models.bo.BusinessShop
 import pt.simplebooking.models.bo.ServiceItem
+import pt.simplebooking.models.bo.TimeSlot
+import pt.simplebooking.models.bo.WeeklySchedule
 import pt.simplebooking.models.dto.request.AdminCreateBookingRequest
 import pt.simplebooking.models.dto.request.CreateBookingRequest
 import pt.simplebooking.repository.AvailabilityExceptionRepository
 import pt.simplebooking.repository.BookableResourceRepository
 import pt.simplebooking.repository.BookingRepository
+import pt.simplebooking.repository.BusinessClosureRepository
+import pt.simplebooking.repository.BusinessRepository
 import pt.simplebooking.repository.CreateBookingResult
 import pt.simplebooking.repository.ServiceCatalogRepository
 import java.time.Instant
+import java.time.LocalDate
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 
@@ -35,6 +42,8 @@ class BookingServiceTest {
     private val serviceCatalogRepository = mockk<ServiceCatalogRepository>()
     private val bookingRepository = mockk<BookingRepository>()
     private val availabilityExceptionRepository = mockk<AvailabilityExceptionRepository>()
+    private val businessRepository = mockk<BusinessRepository>()
+    private val businessClosureRepository = mockk<BusinessClosureRepository>()
     private val firebaseTokenService = mockk<FirebaseTokenService>()
     private val decodedToken = mockk<FirebaseToken>()
 
@@ -43,7 +52,10 @@ class BookingServiceTest {
         bookableResourceRepository = bookableResourceRepository,
         serviceCatalogRepository = serviceCatalogRepository,
         bookingRepository = bookingRepository,
-        availabilityExceptionRepository = availabilityExceptionRepository
+        availabilityExceptionRepository = availabilityExceptionRepository,
+        businessRepository = businessRepository,
+        businessClosureRepository = businessClosureRepository,
+        timeZone = TIME_ZONE
     )
 
     @Test
@@ -64,6 +76,8 @@ class BookingServiceTest {
         assertEquals(FUTURE_START, created.captured.startAt)
         assertEquals(30, created.captured.durationMinutes)
         assertEquals(20, created.captured.listPrice)
+        assertEquals(0, created.captured.discount)
+        assertEquals(null, created.captured.deletedAt)
         assertEquals(BookingOrigin.ADMIN, created.captured.origin)
     }
 
@@ -104,6 +118,7 @@ class BookingServiceTest {
     fun shouldRejectUnknownResource() {
         stubAdminToken()
         every { bookableResourceRepository.findById(RESOURCE_ID) } returns null
+        every { serviceCatalogRepository.findByBusinessId(BUSINESS_ID) } returns null
 
         assertFailsWith<BusinessResourceNotFoundException> {
             service.createBookingAdmin(adminRequest(), decodedToken)
@@ -114,6 +129,7 @@ class BookingServiceTest {
     @Test
     fun shouldRejectResourceFromAnotherBusiness() {
         stubAdminToken()
+        every { serviceCatalogRepository.findByBusinessId(BUSINESS_ID) } returns null
         every { bookableResourceRepository.findById(RESOURCE_ID) } returns
             resource(businessId = "other-business")
 
@@ -126,6 +142,7 @@ class BookingServiceTest {
     @Test
     fun shouldRejectDeletedResource() {
         stubAdminToken()
+        every { serviceCatalogRepository.findByBusinessId(BUSINESS_ID) } returns null
         every { bookableResourceRepository.findById(RESOURCE_ID) } returns
             resource(deletedAt = Instant.parse("2026-01-01T00:00:00Z"))
 
@@ -233,6 +250,20 @@ class BookingServiceTest {
     }
 
     @Test
+    fun shouldRejectAdminBookingWhenTheUserIsNotBoundToABusiness() {
+        every { decodedToken.uid } returns UID
+        every { firebaseTokenService.verifyAdminRole(decodedToken) } just runs
+        every { bookableResourceRepository.findByUid(UID) } returns null
+
+        val ex = assertFailsWith<BusinessAccessDeniedException> {
+            service.createBookingAdmin(adminRequest(), decodedToken)
+        }
+
+        assertEquals("User is not bound to a business", ex.message)
+        verify(exactly = 0) { bookingRepository.create(any()) }
+    }
+
+    @Test
     fun shouldRejectAdminBookingForAnotherBusiness() {
         stubAdminToken()
         every {
@@ -245,18 +276,144 @@ class BookingServiceTest {
         verify(exactly = 0) { bookingRepository.create(any()) }
     }
 
-    @Test
-    fun shouldRejectAdminBookingWhenTheUserIsNotBoundToABusiness() {
-        every { decodedToken.uid } returns UID
-        every { firebaseTokenService.verifyAdminRole(decodedToken) } just runs
-        every { bookableResourceRepository.findByUid(UID) } returns null
 
-        val ex = assertFailsWith<BusinessAccessDeniedException> {
-            service.createBookingAdmin(adminRequest(), decodedToken)
+    @Test
+    fun shouldCreateCustomerBookingWhenTheSlotIsBookable() {
+        stubCustomerHappyPath()
+
+        val response = service.createBookingUser(createRequest())
+
+        assertEquals(BOOKING_ID, response.bookingId)
+        assertEquals("CONFIRMED", response.status)
+
+        val created = slot<Booking>()
+        verify(exactly = 1) { bookingRepository.create(capture(created)) }
+        assertEquals(BookingOrigin.CUSTOMER, created.captured.origin)
+        assertEquals("Jane Doe", created.captured.customerName)
+        assertEquals("jane@example.com", created.captured.customerEmail)
+        assertEquals("+351900000000", created.captured.customerPhone)
+        assertEquals(FUTURE_START, created.captured.startAt)
+        assertEquals(30, created.captured.durationMinutes)
+    }
+
+    @Test
+    fun shouldRejectCustomerBookingOutsideProfessionalWorkingHours() {
+        stubCustomerHappyPath(
+            schedule = WeeklySchedule(friday = listOf(TimeSlot("18:00", "20:00")))
+        )
+
+        assertCustomerRejected(REASON_OUTSIDE_WORKING_HOURS)
+    }
+
+    @Test
+    fun shouldRejectCustomerBookingOutsideTheIntervalCoveredByTheSchedule() {
+        stubCustomerHappyPath(
+            schedule = WeeklySchedule(
+                friday = listOf(
+                    TimeSlot("09:00", "10:00"),
+                    TimeSlot("10:30", "12:00")
+                )
+            )
+        )
+
+        assertCustomerRejected(REASON_OUTSIDE_WORKING_HOURS)
+    }
+
+    @Test
+    fun shouldRejectCustomerBookingOnADayTheProfessionalDoesNotWork() {
+        stubCustomerHappyPath(
+            schedule = WeeklySchedule(saturday = listOf(TimeSlot("09:00", "12:00")))
+        )
+
+        assertCustomerRejected(REASON_NOT_WORKING_DAY)
+    }
+
+    @Test
+    fun shouldRejectCustomerBookingOnABusinessClosedDay() {
+        stubCustomerHappyPath(
+            business = BusinessShop(id = BUSINESS_ID, closedDays = listOf(FRIDAY))
+        )
+
+        assertCustomerRejected(REASON_CLOSED_DAY)
+    }
+
+    @Test
+    fun shouldRejectCustomerBookingDuringABusinessClosure() {
+        stubCustomerHappyPath(
+            closures = listOf(
+                BusinessClosure(
+                    id = "closure-1",
+                    businessId = BUSINESS_ID,
+                    startDate = LocalDate.parse("2026-12-28"),
+                    endDate = LocalDate.parse("2027-01-02")
+                )
+            )
+        )
+
+        assertCustomerRejected(REASON_CLOSED_PERIOD)
+    }
+
+    @Test
+    fun shouldRejectCustomerBookingWhenTheBusinessDoesNotExist() {
+        stubCustomerHappyPath(business = null)
+
+        val ex = assertFailsWith<BusinessResourceNotFoundException> {
+            service.createBookingUser(createRequest())
         }
 
-        assertEquals("User is not bound to a business", ex.message)
+        assertEquals("Business $BUSINESS_ID was not found", ex.message)
         verify(exactly = 0) { bookingRepository.create(any()) }
+    }
+
+    @Test
+    fun shouldNotApplyCustomerRulesToAdminBookings() {
+        stubHappyPath()
+
+        service.createBookingAdmin(adminRequest(), decodedToken)
+
+        verify(exactly = 0) { businessRepository.findById(any()) }
+        verify(exactly = 0) { businessClosureRepository.findByBusinessId(any()) }
+    }
+
+    private fun assertCustomerRejected(reason: String) {
+        val ex = assertFailsWith<ResourceUnavailableException> {
+            service.createBookingUser(createRequest())
+        }
+
+        assertEquals(true, ex.message?.endsWith(reason))
+        verify(exactly = 0) { bookingRepository.create(any()) }
+    }
+
+    private fun stubCustomerHappyPath(
+        schedule: WeeklySchedule = WeeklySchedule(
+            friday = listOf(TimeSlot("09:00", "12:00"))
+        ),
+        business: BusinessShop? = BusinessShop(id = BUSINESS_ID),
+        closures: List<BusinessClosure> = emptyList()
+    ) {
+        every { bookableResourceRepository.findById(RESOURCE_ID) } returns
+            BookableResource(
+                id = RESOURCE_ID,
+                businessId = BUSINESS_ID,
+                active = true,
+                schedule = schedule
+            )
+        every { serviceCatalogRepository.findByBusinessId(BUSINESS_ID) } returns
+            listOf(
+                ServiceItem(
+                    id = SERVICE_ID,
+                    name = "Haircut",
+                    durationMinutes = 30,
+                    price = 20
+                )
+            )
+        every { businessRepository.findById(BUSINESS_ID) } returns business
+        every { businessClosureRepository.findByBusinessId(BUSINESS_ID) } returns closures
+        every {
+            availabilityExceptionRepository.findConflictingException(any(), any(), any())
+        } returns null
+        every { bookingRepository.create(any()) } returns
+            CreateBookingResult.Created(BOOKING_ID)
     }
 
     private fun stubHappyPath() {
@@ -298,14 +455,16 @@ class BookingServiceTest {
         deletedAt = deletedAt
     )
 
-    private fun createRequest() = CreateBookingRequest(
+    private fun createRequest(
+        startAt: Instant = FUTURE_START
+    ) = CreateBookingRequest(
         businessId = BUSINESS_ID,
         resourceId = RESOURCE_ID,
         serviceId = SERVICE_ID,
         customerName = "Jane Doe",
         customerEmail = "jane@example.com",
         customerPhone = "+351900000000",
-        startAt = FUTURE_START,
+        startAt = startAt,
         turnstileToken = TURNSTILE_TOKEN
     )
 
@@ -326,6 +485,13 @@ class BookingServiceTest {
         const val BOOKING_ID = "booking-1"
         const val TURNSTILE_TOKEN = "turnstile-token"
         const val UID = "firebase-uid"
+        const val TIME_ZONE = "Europe/Lisbon"
+        const val FRIDAY = 5
+
+        const val REASON_NOT_WORKING_DAY = "does not work on FRIDAY"
+        const val REASON_OUTSIDE_WORKING_HOURS = "outside professional working hours"
+        const val REASON_CLOSED_DAY = "closed on FRIDAY"
+        const val REASON_CLOSED_PERIOD = "closed by a business closure on 2027-01-01"
 
         val FUTURE_START: Instant = Instant.parse("2027-01-01T10:00:00Z")
     }

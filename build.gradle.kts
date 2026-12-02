@@ -32,6 +32,8 @@ dependencies {
 	implementation(libs.jacksonKotlin)
 	implementation(libs.guava)
 	implementation(libs.commonsCodec)
+	implementation(libs.kotlinxCoroutinesCore)
+	dependencies {implementation(libs.springdoc.openapi.starter.webmvc.ui)	}
 	implementation("org.springframework.boot:spring-boot-starter-webmvc")
 	developmentOnly("org.springframework.boot:spring-boot-devtools")
 	testImplementation("org.springframework.boot:spring-boot-starter-webmvc-test")

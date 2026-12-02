@@ -5,6 +5,7 @@ import org.springframework.web.bind.annotation.PostMapping
 import org.springframework.web.bind.annotation.RequestBody
 import org.springframework.web.bind.annotation.RequestHeader
 import org.springframework.web.bind.annotation.RestController
+import pt.simplebooking.config.AppLogger
 import pt.simplebooking.models.dto.request.AdminCreateBookingRequest
 import pt.simplebooking.models.dto.request.CreateBookingRequest
 import pt.simplebooking.models.dto.response.CreateBookingResponse
@@ -19,12 +20,25 @@ class BookingController(
     private val turnstileService: TurnstileService
 ) {
 
+    private val logger = AppLogger.getLogger(BookingController::class.java)
+
     @PostMapping("/booking/create")
     fun createBookingUser(
         @RequestBody request: CreateBookingRequest
-    ): ResponseEntity<CreateBookingResponse>{
+    ): ResponseEntity<CreateBookingResponse> {
+        val startedAt = System.nanoTime()
         turnstileService.verify(request.turnstileToken)
-        return ResponseEntity.ok(bookingService.createBookingUser(request))
+        val verifiedAt = System.nanoTime()
+        val response = bookingService.createBookingUser(request)
+        val finishedAt = System.nanoTime()
+
+        logger.info(
+            "createBooking request stages: turnstile={} ms, booking={} ms, total={} ms",
+            millisBetween(startedAt, verifiedAt),
+            millisBetween(verifiedAt, finishedAt),
+            millisBetween(startedAt, finishedAt)
+        )
+        return ResponseEntity.ok(response)
     }
 
     @PostMapping("/booking/create-admin")
@@ -40,5 +54,12 @@ class BookingController(
                 decodedToken = decodedToken
             )
         )
+    }
+
+    private fun millisBetween(from: Long, to: Long): Long =
+        (to - from) / NANOS_PER_MILLISECOND
+
+    private companion object {
+        const val NANOS_PER_MILLISECOND = 1_000_000L
     }
 }
