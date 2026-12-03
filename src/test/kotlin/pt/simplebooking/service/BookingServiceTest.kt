@@ -82,7 +82,6 @@ class BookingServiceTest {
         )
 
         assertEquals(LocalDate.parse("2027-01-01"), response.date)
-        assertEquals(null, response.reason)
         assertEquals(listOf("09:00", "09:15", "09:30"), response.slots.map { it.label })
         assertEquals(listOf(true, true, true), response.slots.map { it.available })
     }
@@ -119,15 +118,13 @@ class BookingServiceTest {
             )
         } returns emptyList()
 
-        val exception = assertFailsWith<ResourceUnavailableException> {
-            service.getAvailableSlotsForResourceOnDate(
-                resourceId = RESOURCE_ID,
-                serviceId = SERVICE_ID,
-                date = LocalDate.parse("2027-01-01")
-            )
-        }
+        val response = service.getAvailableSlotsForResourceOnDate(
+            resourceId = RESOURCE_ID,
+            serviceId = SERVICE_ID,
+            date = LocalDate.parse("2027-01-01")
+        )
 
-        assertEquals(true, exception.message?.endsWith(REASON_CLOSED_DAY))
+        assertEquals(emptyList(), response.slots)
         verify(exactly = 0) { bookingRepository.findOverlappingBookings(any(), any(), any()) }
         verify(exactly = 0) {
             availabilityExceptionRepository.findOverlappingExceptions(any(), any(), any())
@@ -160,15 +157,13 @@ class BookingServiceTest {
             )
         )
 
-        val exception = assertFailsWith<ResourceUnavailableException> {
-            service.getAvailableSlotsForResourceOnDate(
-                resourceId = RESOURCE_ID,
-                serviceId = SERVICE_ID,
-                date = LocalDate.parse("2027-01-01")
-            )
-        }
+        val response = service.getAvailableSlotsForResourceOnDate(
+            resourceId = RESOURCE_ID,
+            serviceId = SERVICE_ID,
+            date = LocalDate.parse("2027-01-01")
+        )
 
-        assertEquals(true, exception.message?.endsWith(REASON_CLOSED_PERIOD))
+        assertEquals(emptyList(), response.slots)
         verify(exactly = 0) { serviceCatalogRepository.findByBusinessId(BUSINESS_ID) }
         verify(exactly = 0) { bookingRepository.findOverlappingBookings(any(), any(), any()) }
         verify(exactly = 0) {
@@ -552,7 +547,7 @@ class BookingServiceTest {
             business = BusinessShop(id = BUSINESS_ID, closedDays = listOf(FRIDAY))
         )
 
-        assertCustomerRejected(REASON_CLOSED_DAY)
+        assertCustomerRejected("Business $BUSINESS_ID is closed")
     }
 
     @Test
@@ -568,7 +563,7 @@ class BookingServiceTest {
             )
         )
 
-        assertCustomerRejected(REASON_CLOSED_PERIOD)
+        assertCustomerRejected("Business $BUSINESS_ID is closed")
     }
 
     @Test
@@ -728,8 +723,6 @@ class BookingServiceTest {
 
         const val REASON_NOT_WORKING_DAY = "does not work on FRIDAY"
         const val REASON_OUTSIDE_WORKING_HOURS = "outside professional working hours"
-        const val REASON_CLOSED_DAY = "closed on FRIDAY"
-        const val REASON_CLOSED_PERIOD = "closed by a business closure on 2027-01-01"
 
         val FUTURE_START: Instant = Instant.parse("2027-01-01T10:00:00Z")
     }

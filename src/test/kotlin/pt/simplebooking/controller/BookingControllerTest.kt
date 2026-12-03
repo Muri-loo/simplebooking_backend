@@ -60,7 +60,6 @@ class BookingControllerTest {
             )
         } returns AvailableSlotsResponse(
             date = date,
-            reason = null,
             slots = listOf(
                 AvailableSlotResponse(
                     startAt = java.time.Instant.parse("2026-12-10T09:00:00Z"),
