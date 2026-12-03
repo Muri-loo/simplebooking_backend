@@ -30,7 +30,7 @@ import pt.simplebooking.config.TraceIdFilter
 @SpringBootTest(
     properties = [
         "app.cors.allowed-origins=http://localhost:5173",
-        "app.firebase.project-id=simplebooking-ts",
+        "app.firebase.project-id=simplebooking-ts-db563",
         "app.logging.trace-project-id=test-project",
         "app.turnstile.secret-key=test-secret",
         "SWAGGER_ENABLED=true"

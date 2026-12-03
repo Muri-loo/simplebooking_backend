@@ -47,6 +47,207 @@ class BookingServiceTest {
     private val firebaseTokenService = mockk<FirebaseTokenService>()
     private val decodedToken = mockk<FirebaseToken>()
 
+    @Test
+    fun shouldBuildAvailableSlotsForAResourceAndDate() {
+        every { bookableResourceRepository.findById(RESOURCE_ID) } returns
+            BookableResource(
+                id = RESOURCE_ID,
+                businessId = BUSINESS_ID,
+                active = true,
+                schedule = WeeklySchedule(
+                    friday = listOf(TimeSlot(start = "09:00", end = "10:00"))
+                )
+            )
+        every { serviceCatalogRepository.findByBusinessId(BUSINESS_ID) } returns
+            listOf(ServiceItem(id = SERVICE_ID, durationMinutes = 30))
+        every { businessRepository.findById(BUSINESS_ID) } returns
+            BusinessShop(id = BUSINESS_ID)
+        every {
+            businessClosureRepository.findByBusinessIdAndDate(
+                BUSINESS_ID,
+                LocalDate.parse("2027-01-01")
+            )
+        } returns emptyList()
+        every {
+            availabilityExceptionRepository.findOverlappingExceptions(any(), any(), any())
+        } returns emptyList()
+        every {
+            bookingRepository.findOverlappingBookings(any(), any(), any())
+        } returns emptyList()
+
+        val response = service.getAvailableSlotsForResourceOnDate(
+            resourceId = RESOURCE_ID,
+            serviceId = SERVICE_ID,
+            date = LocalDate.parse("2027-01-01")
+        )
+
+        assertEquals(LocalDate.parse("2027-01-01"), response.date)
+        assertEquals(null, response.reason)
+        assertEquals(listOf("09:00", "09:15", "09:30"), response.slots.map { it.label })
+        assertEquals(listOf(true, true, true), response.slots.map { it.available })
+    }
+
+    @Test
+    fun shouldRejectAvailabilityWhenBusinessIsClosedOnWeekday() {
+        every { bookableResourceRepository.findById(RESOURCE_ID) } returns
+            BookableResource(id = RESOURCE_ID, businessId = BUSINESS_ID, active = false)
+        assertFailsWith<BusinessResourceNotFoundException> {
+            service.getAvailableSlotsForResourceOnDate(
+                RESOURCE_ID,
+                SERVICE_ID,
+                LocalDate.parse("2027-01-01")
+            )
+        }
+
+        every { bookableResourceRepository.findById(RESOURCE_ID) } returns
+            BookableResource(
+                id = RESOURCE_ID,
+                businessId = BUSINESS_ID,
+                active = true,
+                schedule = WeeklySchedule(
+                    friday = listOf(TimeSlot(start = "09:00", end = "10:00"))
+                )
+            )
+        every { serviceCatalogRepository.findByBusinessId(BUSINESS_ID) } returns
+            listOf(ServiceItem(id = SERVICE_ID, durationMinutes = 30))
+        every { businessRepository.findById(BUSINESS_ID) } returns
+            BusinessShop(id = BUSINESS_ID, closedDays = listOf(FRIDAY))
+        every {
+            businessClosureRepository.findByBusinessIdAndDate(
+                BUSINESS_ID,
+                LocalDate.parse("2027-01-01")
+            )
+        } returns emptyList()
+
+        val exception = assertFailsWith<ResourceUnavailableException> {
+            service.getAvailableSlotsForResourceOnDate(
+                resourceId = RESOURCE_ID,
+                serviceId = SERVICE_ID,
+                date = LocalDate.parse("2027-01-01")
+            )
+        }
+
+        assertEquals(true, exception.message?.endsWith(REASON_CLOSED_DAY))
+        verify(exactly = 0) { bookingRepository.findOverlappingBookings(any(), any(), any()) }
+        verify(exactly = 0) {
+            availabilityExceptionRepository.findOverlappingExceptions(any(), any(), any())
+        }
+    }
+
+    @Test
+    fun shouldRejectAvailabilityDuringBusinessClosureDateRange() {
+        every { bookableResourceRepository.findById(RESOURCE_ID) } returns
+            BookableResource(
+                id = RESOURCE_ID,
+                businessId = BUSINESS_ID,
+                active = true,
+                schedule = WeeklySchedule(
+                    friday = listOf(TimeSlot(start = "09:00", end = "10:00"))
+                )
+            )
+        every { businessRepository.findById(BUSINESS_ID) } returns
+            BusinessShop(id = BUSINESS_ID)
+        every {
+            businessClosureRepository.findByBusinessIdAndDate(
+                BUSINESS_ID,
+                LocalDate.parse("2027-01-01")
+            )
+        } returns listOf(
+            BusinessClosure(
+                businessId = BUSINESS_ID,
+                startDate = LocalDate.parse("2026-12-31"),
+                endDate = LocalDate.parse("2027-01-02")
+            )
+        )
+
+        val exception = assertFailsWith<ResourceUnavailableException> {
+            service.getAvailableSlotsForResourceOnDate(
+                resourceId = RESOURCE_ID,
+                serviceId = SERVICE_ID,
+                date = LocalDate.parse("2027-01-01")
+            )
+        }
+
+        assertEquals(true, exception.message?.endsWith(REASON_CLOSED_PERIOD))
+        verify(exactly = 0) { serviceCatalogRepository.findByBusinessId(BUSINESS_ID) }
+        verify(exactly = 0) { bookingRepository.findOverlappingBookings(any(), any(), any()) }
+        verify(exactly = 0) {
+            availabilityExceptionRepository.findOverlappingExceptions(any(), any(), any())
+        }
+    }
+
+    @Test
+    fun shouldNotTreatOpenBusinessDateAsClosed() {
+        every { bookableResourceRepository.findById(RESOURCE_ID) } returns
+            BookableResource(
+                id = RESOURCE_ID,
+                businessId = BUSINESS_ID,
+                active = true,
+                schedule = WeeklySchedule(
+                    friday = listOf(TimeSlot(start = "09:00", end = "10:00"))
+                )
+            )
+        every { businessRepository.findById(BUSINESS_ID) } returns
+            BusinessShop(id = BUSINESS_ID)
+        every {
+            businessClosureRepository.findByBusinessIdAndDate(
+                BUSINESS_ID,
+                LocalDate.parse("2027-01-01")
+            )
+        } returns emptyList()
+        every { serviceCatalogRepository.findByBusinessId(BUSINESS_ID) } returns
+            listOf(ServiceItem(id = SERVICE_ID, durationMinutes = 30))
+        every {
+            availabilityExceptionRepository.findOverlappingExceptions(any(), any(), any())
+        } returns emptyList()
+        every {
+            bookingRepository.findOverlappingBookings(any(), any(), any())
+        } returns emptyList()
+
+        val response = service.getAvailableSlotsForResourceOnDate(
+            resourceId = RESOURCE_ID,
+            serviceId = SERVICE_ID,
+            date = LocalDate.parse("2027-01-01")
+        )
+
+        assertEquals(listOf("09:00", "09:15", "09:30"), response.slots.map { it.label })
+    }
+
+    @Test
+    fun shouldReturnNoSlotsWhenResourceDoesNotWorkThatDay() {
+        every { bookableResourceRepository.findById(RESOURCE_ID) } returns
+            BookableResource(
+                id = RESOURCE_ID,
+                businessId = BUSINESS_ID,
+                active = true,
+                schedule = WeeklySchedule()
+            )
+        every { serviceCatalogRepository.findByBusinessId(BUSINESS_ID) } returns
+            listOf(ServiceItem(id = SERVICE_ID, durationMinutes = 30))
+        every { businessRepository.findById(BUSINESS_ID) } returns
+            BusinessShop(id = BUSINESS_ID)
+        every {
+            businessClosureRepository.findByBusinessIdAndDate(
+                BUSINESS_ID,
+                LocalDate.parse("2027-01-01")
+            )
+        } returns emptyList()
+        every {
+            availabilityExceptionRepository.findOverlappingExceptions(any(), any(), any())
+        } returns emptyList()
+        every {
+            bookingRepository.findOverlappingBookings(any(), any(), any())
+        } returns emptyList()
+
+        val response = service.getAvailableSlotsForResourceOnDate(
+            resourceId = RESOURCE_ID,
+            serviceId = SERVICE_ID,
+            date = LocalDate.parse("2027-01-01")
+        )
+
+        assertEquals(emptyList(), response.slots)
+    }
+
     private val service = BookingService(
         firebaseTokenService = firebaseTokenService,
         bookableResourceRepository = bookableResourceRepository,
@@ -90,7 +291,7 @@ class BookingServiceTest {
         val start = slot<Instant>()
         val end = slot<Instant>()
         verify(exactly = 1) {
-            availabilityExceptionRepository.findConflictingException(
+            availabilityExceptionRepository.findOverlappingExceptions(
                 RESOURCE_ID,
                 capture(start),
                 capture(end)
@@ -142,6 +343,14 @@ class BookingServiceTest {
     @Test
     fun shouldRejectDeletedResource() {
         stubAdminToken()
+        every { bookableResourceRepository.findById(RESOURCE_ID) } returns
+            resource(active = false)
+        every { serviceCatalogRepository.findByBusinessId(BUSINESS_ID) } returns
+            listOf(ServiceItem(id = SERVICE_ID, durationMinutes = 30))
+        assertFailsWith<BusinessResourceNotFoundException> {
+            service.createBookingAdmin(adminRequest(), decodedToken)
+        }
+
         every { serviceCatalogRepository.findByBusinessId(BUSINESS_ID) } returns null
         every { bookableResourceRepository.findById(RESOURCE_ID) } returns
             resource(deletedAt = Instant.parse("2026-01-01T00:00:00Z"))
@@ -199,11 +408,13 @@ class BookingServiceTest {
     fun shouldRejectSlotCoveredByAvailabilityException() {
         stubResourceAndService()
         every {
-            availabilityExceptionRepository.findConflictingException(any(), any(), any())
-        } returns AvailabilityException(
-            id = "exception-1",
-            resourceId = RESOURCE_ID,
-            reason = "Holiday"
+            availabilityExceptionRepository.findOverlappingExceptions(any(), any(), any())
+        } returns listOf(
+            AvailabilityException(
+                id = "exception-1",
+                resourceId = RESOURCE_ID,
+                reason = "Holiday"
+            )
         )
 
         val ex = assertFailsWith<ResourceUnavailableException> {
@@ -221,8 +432,8 @@ class BookingServiceTest {
     fun shouldRejectSlotWithConflictingBookingDetectedDuringCreation() {
         stubResourceAndService()
         every {
-            availabilityExceptionRepository.findConflictingException(any(), any(), any())
-        } returns null
+            availabilityExceptionRepository.findOverlappingExceptions(any(), any(), any())
+        } returns emptyList()
         every { bookingRepository.create(any()) } returns
             CreateBookingResult.Conflict(FUTURE_START)
 
@@ -330,6 +541,13 @@ class BookingServiceTest {
 
     @Test
     fun shouldRejectCustomerBookingOnABusinessClosedDay() {
+        stubCustomerHappyPath()
+        every { bookableResourceRepository.findById(RESOURCE_ID) } returns
+            BookableResource(id = RESOURCE_ID, businessId = BUSINESS_ID, active = false)
+        assertFailsWith<BusinessResourceNotFoundException> {
+            service.createBookingUser(createRequest())
+        }
+
         stubCustomerHappyPath(
             business = BusinessShop(id = BUSINESS_ID, closedDays = listOf(FRIDAY))
         )
@@ -366,13 +584,18 @@ class BookingServiceTest {
     }
 
     @Test
-    fun shouldNotApplyCustomerRulesToAdminBookings() {
+    fun shouldApplyBusinessOpenCheckToAdminBookings() {
         stubHappyPath()
 
         service.createBookingAdmin(adminRequest(), decodedToken)
 
-        verify(exactly = 0) { businessRepository.findById(any()) }
-        verify(exactly = 0) { businessClosureRepository.findByBusinessId(any()) }
+        verify(exactly = 1) { businessRepository.findById(BUSINESS_ID) }
+        verify(exactly = 1) {
+            businessClosureRepository.findByBusinessIdAndDate(
+                BUSINESS_ID,
+                LocalDate.parse("2027-01-01")
+            )
+        }
     }
 
     private fun assertCustomerRejected(reason: String) {
@@ -408,10 +631,15 @@ class BookingServiceTest {
                 )
             )
         every { businessRepository.findById(BUSINESS_ID) } returns business
-        every { businessClosureRepository.findByBusinessId(BUSINESS_ID) } returns closures
         every {
-            availabilityExceptionRepository.findConflictingException(any(), any(), any())
-        } returns null
+            businessClosureRepository.findByBusinessIdAndDate(
+                BUSINESS_ID,
+                any()
+            )
+        } returns closures
+        every {
+            availabilityExceptionRepository.findOverlappingExceptions(any(), any(), any())
+        } returns emptyList()
         every { bookingRepository.create(any()) } returns
             CreateBookingResult.Created(BOOKING_ID)
     }
@@ -419,8 +647,8 @@ class BookingServiceTest {
     private fun stubHappyPath() {
         stubResourceAndService()
         every {
-            availabilityExceptionRepository.findConflictingException(any(), any(), any())
-        } returns null
+            availabilityExceptionRepository.findOverlappingExceptions(any(), any(), any())
+        } returns emptyList()
         every { bookingRepository.create(any()) } returns
             CreateBookingResult.Created(BOOKING_ID)
     }
@@ -444,14 +672,24 @@ class BookingServiceTest {
                     price = 20
                 )
             )
+        every { businessRepository.findById(BUSINESS_ID) } returns
+            BusinessShop(id = BUSINESS_ID)
+        every {
+            businessClosureRepository.findByBusinessIdAndDate(
+                BUSINESS_ID,
+                any()
+            )
+        } returns emptyList()
     }
 
     private fun resource(
         businessId: String = BUSINESS_ID,
-        deletedAt: Instant? = null
+        deletedAt: Instant? = null,
+        active: Boolean? = true
     ) = BookableResource(
         id = RESOURCE_ID,
         businessId = businessId,
+        active = active,
         deletedAt = deletedAt
     )
 

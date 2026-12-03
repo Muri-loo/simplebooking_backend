@@ -19,8 +19,6 @@ object BookingHelper {
         resourceBookings: List<Booking> = emptyList(),
         serviceDuration: Int,
     ): List<AvailableSlotResponse> {
-        require(serviceDuration > 0) { "Service duration must be positive" }
-
         return resourceWorkingHours.flatMap { hours ->
             val start = LocalTime.parse(requireNotNull(hours.start))
             val end = LocalTime.parse(requireNotNull(hours.end))

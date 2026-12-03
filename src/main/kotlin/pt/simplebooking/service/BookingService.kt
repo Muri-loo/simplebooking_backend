@@ -17,8 +17,6 @@ import pt.simplebooking.error.ResourceUnavailableException
 import pt.simplebooking.models.bo.BookableResource
 import pt.simplebooking.models.bo.Booking
 import pt.simplebooking.models.bo.BookingOrigin
-import pt.simplebooking.models.bo.BusinessClosure
-import pt.simplebooking.models.bo.BusinessShop
 import pt.simplebooking.models.bo.ServiceItem
 import pt.simplebooking.models.dto.request.AdminCreateBookingRequest
 import pt.simplebooking.models.dto.request.CreateBookingRequest
@@ -55,42 +53,31 @@ class BookingService(
     private val zoneId: ZoneId
         get() = ZoneId.of(timeZone)
 
+    @Suppress("ThrowsCount")
     fun getAvailableSlotsForResourceOnDate(
         resourceId: String,
         serviceId: String,
         date: LocalDate
     ): AvailableSlotsResponse {
-        val resource = bookableResourceRepository.findById(resourceId)
-            ?: throw BusinessResourceNotFoundException("Resource $resourceId not found")
-        if (resource.active?.not() ?: false) {
-            throw BusinessResourceNotFoundException("Resource $resourceId not found")
-        }
-
+        val resource = requireActiveResource(
+            resourceId,
+            bookableResourceRepository.findById(resourceId)
+        )
         val businessId = resource.businessId
             ?: throw BusinessResourceNotFoundException(
                 "Business ID not found for resource $resourceId"
             )
+        requireBusinessOpen(date, businessId)
 
         val service = serviceCatalogRepository.findByBusinessId(businessId)
             ?.firstOrNull { it.id == serviceId }
             ?: throw BusinessResourceNotFoundException(
                 "Service $serviceId not found for business $businessId"
             )
-
         val durationMinutes = service.durationMinutes
-            ?.takeIf { it > 0 }
-            ?: throw InvalidRequestException("Service $serviceId has no valid duration")
+            ?: throw InvalidRequestException("Service $serviceId has no duration")
 
-        val resourceWorkingHours = when (date.dayOfWeek) {
-            DayOfWeek.MONDAY -> resource.schedule.monday
-            DayOfWeek.TUESDAY -> resource.schedule.tuesday
-            DayOfWeek.WEDNESDAY -> resource.schedule.wednesday
-            DayOfWeek.THURSDAY -> resource.schedule.thursday
-            DayOfWeek.FRIDAY -> resource.schedule.friday
-            DayOfWeek.SATURDAY -> resource.schedule.saturday
-            DayOfWeek.SUNDAY -> resource.schedule.sunday
-            else -> throw InvalidRequestException("Invalid date")
-        }
+        val resourceWorkingHours = resource.schedule.slotsFor(date.dayOfWeek)
 
         val dayStart = date.atStartOfDay(zoneId).toInstant()
         val dayEnd = date.plusDays(1).atStartOfDay(zoneId).toInstant()
@@ -121,6 +108,7 @@ class BookingService(
     fun createBookingUser(data: CreateBookingRequest): CreateBookingResponse = runBlocking {
         val startedAt = System.nanoTime()
         val slot = resolveCustomerSlot(data)
+        requireBusinessOpen(slot.date, slot.businessId)
         val resolvedAt = System.nanoTime()
 
         val response = createBookingCore(
@@ -171,6 +159,7 @@ class BookingService(
                 services = services.await()
             )
         }
+        requireBusinessOpen(slot.date, businessId)
 
         createBookingCore(
             slot = slot,
@@ -181,11 +170,30 @@ class BookingService(
         )
     }
 
-    /**
-     * The four reads are independent, so they run concurrently. Because they
-     * live in one [coroutineScope], a validation failure cancels the reads that
-     * are still in flight instead of leaving them orphaned.
-     */
+    //PRIVATE METHODS AND HELPERS
+    private fun requireBusinessOpen(date: LocalDate, businessId: String) {
+        val business = businessRepository.findById(businessId)
+        if (business == null || business.deletedAt != null) {
+            throw BusinessResourceNotFoundException("Business $businessId was not found")
+        }
+
+        val businessClosures =
+            businessClosureRepository.findByBusinessIdAndDate(businessId, date)
+        val businessDayOfWeek = date.dayOfWeek.value % DAYS_PER_WEEK
+
+        val reason = when {
+            business.isClosedOn(businessDayOfWeek) -> "closed on ${date.dayOfWeek}"
+            businessClosures.isNotEmpty() -> "closed by a business closure on $date"
+            else -> null
+        }
+        if (reason != null) {
+            throw ResourceUnavailableException(
+                "Business $businessId is unavailable for the requested slot: $reason"
+            )
+        }
+    }
+
+    /** Independent resource and service reads run concurrently. */
     private suspend fun resolveCustomerSlot(data: CreateBookingRequest): BookingSlot =
         coroutineScope {
             val resource = async(Dispatchers.IO) {
@@ -194,13 +202,6 @@ class BookingService(
             val services = async(Dispatchers.IO) {
                 serviceCatalogRepository.findByBusinessId(data.businessId)
             }
-            val business = async(Dispatchers.IO) {
-                businessRepository.findById(data.businessId)
-            }
-            val closures = async(Dispatchers.IO) {
-                businessClosureRepository.findByBusinessId(data.businessId)
-            }
-
             val slot = resolveSlot(
                 businessId = data.businessId,
                 resourceId = data.resourceId,
@@ -212,7 +213,6 @@ class BookingService(
 
             requireWorkingWeekDay(slot)
             requireDuringProfessionalWorkingHours(slot)
-            requireNonBusinessClosure(slot, business.await(), closures.await())
 
             slot
         }
@@ -274,9 +274,6 @@ class BookingService(
         )
     }
 
-    private fun millisBetween(from: Long, to: Long): Long =
-        (to - from) / NANOS_PER_MILLISECOND
-
     private fun resolveSlot(
         businessId: String,
         resourceId: String,
@@ -288,10 +285,7 @@ class BookingService(
         val resolvedResource = requireResource(businessId, resourceId, resource)
         val service = requireService(serviceId, services)
         val durationMinutes = service.durationMinutes
-
-        if (durationMinutes == null || durationMinutes <= 0) {
-            throw InvalidRequestException("Service $serviceId has no valid duration")
-        }
+            ?: throw InvalidRequestException("Service $serviceId has no duration")
 
         val slotMinutes = Firestore.Limits.CALENDAR_SLOT_MINUTES
         val slotSeconds = slotMinutes * SECONDS_PER_MINUTE
@@ -338,34 +332,6 @@ class BookingService(
         }
     }
 
-    private fun requireNonBusinessClosure(
-        slot: BookingSlot,
-        business: BusinessShop?,
-        closures: List<BusinessClosure>
-    ) {
-        if (business == null || business.deletedAt != null) {
-            throw BusinessResourceNotFoundException(
-                "Business ${slot.businessId} was not found"
-            )
-        }
-
-        val reason = when {
-            business.isClosedOn(slot.date.dayOfWeek.value % DAYS_PER_WEEK) ->
-                "closed on ${slot.date.dayOfWeek}"
-
-            closures.any { it.covers(slot.date) } ->
-                "closed by a business closure on ${slot.date}"
-
-            else -> null
-        }
-
-        if (reason != null) {
-            throw ResourceUnavailableException(
-                "Business ${slot.businessId} is unavailable for the requested slot: $reason"
-            )
-        }
-    }
-
     private fun findBusinessId(uid: String): String {
         val resource = bookableResourceRepository.findByUid(uid)
             ?: throw BusinessAccessDeniedException(
@@ -402,14 +368,21 @@ class BookingService(
         resourceId: String,
         resource: BookableResource?
     ): BookableResource {
-        if (
-            resource == null ||
-            resource.businessId != businessId ||
-            resource.deletedAt != null
-        ) {
+        val activeResource = requireActiveResource(resourceId, resource)
+        if (activeResource.businessId != businessId) {
             throw BusinessResourceNotFoundException("Resource $resourceId was not found")
         }
 
+        return activeResource
+    }
+
+    private fun requireActiveResource(
+        resourceId: String,
+        resource: BookableResource?
+    ): BookableResource {
+        if (resource == null || resource.active != true || resource.deletedAt != null) {
+            throw BusinessResourceNotFoundException("Resource $resourceId not found")
+        }
         return resource
     }
 
@@ -422,6 +395,9 @@ class BookingService(
 
         return service
     }
+
+    private fun millisBetween(from: Long, to: Long): Long =
+        (to - from) / NANOS_PER_MILLISECOND
 
     private data class BookingSlot(
         val businessId: String,
@@ -462,7 +438,6 @@ class BookingService(
         const val DAYS_PER_WEEK = 7
         const val BOOKING_CONFIRMED = "CONFIRMED"
         const val NANOS_PER_MILLISECOND = 1_000_000L
-
         const val REASON_OUTSIDE_WORKING_HOURS = "outside professional working hours"
     }
 }

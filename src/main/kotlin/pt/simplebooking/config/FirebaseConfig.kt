@@ -53,7 +53,6 @@ class FirebaseConfig(
         private const val PRODUCTION_PROJECT_ID = "barbershopbooking-ff17d"
 
         private val TEST_PROJECT_IDS = setOf(
-            "simplebooking-ts",
             "simplebooking-ts-db563",
         )
 
