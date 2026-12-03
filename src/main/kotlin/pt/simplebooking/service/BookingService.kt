@@ -166,9 +166,6 @@ class BookingService(
                 services = services.await()
             )
         }
-        if (!isBusinessOpen(slot.date, businessId)) {
-            throw ResourceUnavailableException("Business $businessId is closed")
-        }
 
         createBookingCore(
             slot = slot,

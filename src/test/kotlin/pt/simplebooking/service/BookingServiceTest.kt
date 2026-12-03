@@ -579,17 +579,41 @@ class BookingServiceTest {
     }
 
     @Test
-    fun shouldApplyBusinessOpenCheckToAdminBookings() {
+    fun shouldAllowAdminBookingOnBusinessClosedWeekday() {
         stubHappyPath()
+        every { businessRepository.findById(BUSINESS_ID) } returns
+            BusinessShop(id = BUSINESS_ID, closedDays = listOf(FRIDAY))
 
-        service.createBookingAdmin(adminRequest(), decodedToken)
+        val response = service.createBookingAdmin(adminRequest(), decodedToken)
 
-        verify(exactly = 1) { businessRepository.findById(BUSINESS_ID) }
-        verify(exactly = 1) {
-            businessClosureRepository.findByBusinessIdAndDate(
-                BUSINESS_ID,
-                LocalDate.parse("2027-01-01")
+        assertEquals(BOOKING_ID, response.bookingId)
+        verify(exactly = 1) { bookingRepository.create(any()) }
+        verify(exactly = 0) { businessRepository.findById(BUSINESS_ID) }
+        verify(exactly = 0) {
+            businessClosureRepository.findByBusinessIdAndDate(BUSINESS_ID, any())
+        }
+    }
+
+    @Test
+    fun shouldAllowAdminBookingDuringBusinessClosureDateRange() {
+        stubHappyPath()
+        every {
+            businessClosureRepository.findByBusinessIdAndDate(BUSINESS_ID, any())
+        } returns listOf(
+            BusinessClosure(
+                businessId = BUSINESS_ID,
+                startDate = LocalDate.parse("2026-12-28"),
+                endDate = LocalDate.parse("2027-01-02")
             )
+        )
+
+        val response = service.createBookingAdmin(adminRequest(), decodedToken)
+
+        assertEquals(BOOKING_ID, response.bookingId)
+        verify(exactly = 1) { bookingRepository.create(any()) }
+        verify(exactly = 0) { businessRepository.findById(BUSINESS_ID) }
+        verify(exactly = 0) {
+            businessClosureRepository.findByBusinessIdAndDate(BUSINESS_ID, any())
         }
     }
 
