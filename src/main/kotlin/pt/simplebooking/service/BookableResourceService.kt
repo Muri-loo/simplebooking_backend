@@ -5,6 +5,7 @@ import org.springframework.stereotype.Service
 import pt.simplebooking.error.BusinessAccessDeniedException
 import pt.simplebooking.error.BusinessResourceNotFoundException
 import pt.simplebooking.error.InvalidRequestException
+import pt.simplebooking.models.bo.BookableResource
 import pt.simplebooking.models.dto.request.EditBookableResourceRequest
 import pt.simplebooking.models.dto.response.BookableResourceResponse
 import pt.simplebooking.repository.BookableResourceRepository
@@ -19,15 +20,7 @@ class BookableResourceService(
         decodedToken: FirebaseToken,
         request: EditBookableResourceRequest
     ) {
-        if (resourceId.isBlank()) {
-            throw InvalidRequestException("Resource ID must not be blank")
-        }
-        if (request.name == null && request.photoUrl == null && request.schedule == null) {
-            throw InvalidRequestException("At least one resource field must be provided")
-        }
-        if (request.name != null && request.name.isBlank()) {
-            throw InvalidRequestException("Resource name must not be blank")
-        }
+        validateEditRequest(resourceId, request)
 
         firebaseTokenService.verifyAdminRole(decodedToken)
 
@@ -39,12 +32,7 @@ class BookableResourceService(
         val businessId = resource.businessId
             ?: throw BusinessAccessDeniedException("Business ID not found")
         firebaseTokenService.verifyBusinessOwnership(decodedToken, businessId)
-
-        if (resource.deletedAt != null) {
-            throw BusinessResourceNotFoundException(
-                "Bookable resource with ID $resourceId not found"
-            )
-        }
+        ensureResourceIsActive(resourceId, resource)
 
         val updatedResource = resource.copy(
             name = request.name ?: resource.name,
@@ -52,6 +40,28 @@ class BookableResourceService(
             schedule = request.schedule ?: resource.schedule
         )
         bookableResourceRepository.save(updatedResource)
+    }
+
+    private fun validateEditRequest(resourceId: String, request: EditBookableResourceRequest) {
+        val validationMessage = when {
+            resourceId.isBlank() -> "Resource ID must not be blank"
+            request.name == null && request.photoUrl == null && request.schedule == null ->
+                "At least one resource field must be provided"
+            request.name != null && request.name.isBlank() -> "Resource name must not be blank"
+            else -> null
+        }
+
+        if (validationMessage != null) {
+            throw InvalidRequestException(validationMessage)
+        }
+    }
+
+    private fun ensureResourceIsActive(resourceId: String, resource: BookableResource) {
+        if (resource.deletedAt != null) {
+            throw BusinessResourceNotFoundException(
+                "Bookable resource with ID $resourceId not found"
+            )
+        }
     }
 
     fun getBookableResourcesByBusinessId(businessId: String): List<BookableResourceResponse> {
