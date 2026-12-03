@@ -15,16 +15,21 @@ import pt.simplebooking.error.GlobalExceptionHandler
 import pt.simplebooking.error.InvalidRequestException
 import pt.simplebooking.models.dto.response.BookableResourceResponse
 import pt.simplebooking.service.BookableResourceService
+import pt.simplebooking.service.FirebaseTokenService
 
 class BookableResourceControllerTest {
 
     private lateinit var mockMvc: MockMvc
 
     private val mockBookableResourceService = mockk<BookableResourceService>()
+    private val mockFirebaseTokenService = mockk<FirebaseTokenService>(relaxed = true)
 
     @BeforeEach
     fun setup() {
-        val controller = BookableResourceController(mockBookableResourceService)
+        val controller = BookableResourceController(
+            mockBookableResourceService,
+            mockFirebaseTokenService
+        )
 
         mockMvc = MockMvcBuilders
             .standaloneSetup(controller)

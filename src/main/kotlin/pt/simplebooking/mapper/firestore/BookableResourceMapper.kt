@@ -10,6 +10,18 @@ import kotlin.collections.get
 
 object BookableResourceMapper {
 
+    fun editableFields(resource: BookableResource): Map<String, Any> = buildMap {
+        putIfPresent(Firestore.Fields.BookableResource.NAME, resource.name)
+        putIfPresent(Firestore.Fields.BookableResource.PHOTO_URL, resource.photoUrl)
+        putSlots(Firestore.Fields.BookableResource.MONDAY, resource.schedule.monday)
+        putSlots(Firestore.Fields.BookableResource.TUESDAY, resource.schedule.tuesday)
+        putSlots(Firestore.Fields.BookableResource.WEDNESDAY, resource.schedule.wednesday)
+        putSlots(Firestore.Fields.BookableResource.THURSDAY, resource.schedule.thursday)
+        putSlots(Firestore.Fields.BookableResource.FRIDAY, resource.schedule.friday)
+        putSlots(Firestore.Fields.BookableResource.SATURDAY, resource.schedule.saturday)
+        putSlots(Firestore.Fields.BookableResource.SUNDAY, resource.schedule.sunday)
+    }
+
     fun fromMap(id: String?, map: Map<String, Any>): BookableResource =
         BookableResource(
             id = id,
@@ -36,6 +48,31 @@ object BookableResourceMapper {
                 sunday = map.slots(Firestore.Fields.BookableResource.SUNDAY)
             )
         )
+
+    private fun MutableMap<String, Any>.putIfPresent(key: String, value: String?) {
+        if (value != null) put(key, value)
+    }
+
+    private fun MutableMap<String, Any>.putSlots(
+        key: String,
+        slots: List<TimeSlot>
+    ) {
+        put(
+            key,
+            slots.map { slot ->
+                buildMap<String, Any> {
+                    putIfPresent(
+                        Firestore.Fields.BookableResource.SLOT_START,
+                        slot.start
+                    )
+                    putIfPresent(
+                        Firestore.Fields.BookableResource.SLOT_END,
+                        slot.end
+                    )
+                }
+            }
+        )
+    }
 
     private fun Map<String, Any>.string(key: String): String? = this[key] as? String
 

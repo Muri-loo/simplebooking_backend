@@ -1,5 +1,6 @@
 package pt.simplebooking.repository
 
+import com.google.cloud.firestore.FieldValue
 import com.google.cloud.firestore.Firestore
 import org.springframework.stereotype.Repository
 import pt.simplebooking.config.Firestore as FirestoreConstants
@@ -59,6 +60,20 @@ class BookableResourceRepository(
                     map = document.data
                 )
             }
+    }
+
+    fun save(resource: BookableResource) {
+        val resourceId = requireNotNull(resource.id) {
+            "Resource ID is required to save a bookable resource"
+        }
+
+        val fields = BookableResourceMapper.editableFields(resource) +
+            (FirestoreConstants.Fields.BookableResource.UPDATED_AT to
+                FieldValue.serverTimestamp())
+
+        collection.document(resourceId)
+            .update(fields)
+            .get()
     }
 
 }

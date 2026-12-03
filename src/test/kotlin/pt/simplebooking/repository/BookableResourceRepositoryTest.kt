@@ -3,12 +3,17 @@ package pt.simplebooking.repository
 import com.google.api.core.ApiFuture
 import com.google.cloud.Timestamp
 import com.google.cloud.firestore.CollectionReference
+import com.google.cloud.firestore.DocumentReference
+import com.google.cloud.firestore.FieldValue
 import com.google.cloud.firestore.Firestore
 import com.google.cloud.firestore.Query
 import com.google.cloud.firestore.QueryDocumentSnapshot
 import com.google.cloud.firestore.QuerySnapshot
+import com.google.cloud.firestore.WriteResult
 import io.mockk.every
 import io.mockk.mockk
+import io.mockk.slot
+import io.mockk.verify
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import pt.simplebooking.config.Firestore as FirestoreConstants
@@ -32,6 +37,9 @@ class BookableResourceRepositoryTest {
     private val businessQuery = mockk<Query>()
     private val businessFuture = mockk<ApiFuture<QuerySnapshot>>()
     private val businessSnapshot = mockk<QuerySnapshot>()
+    private val resourceReference = mockk<DocumentReference>()
+    private val writeFuture = mockk<ApiFuture<WriteResult>>()
+    private val updateFields = slot<Map<String, Any>>()
 
     @BeforeEach
     fun setup() {
@@ -111,6 +119,50 @@ class BookableResourceRepositoryTest {
         every { businessSnapshot.documents } returns emptyList()
 
         assertEquals(emptyList(), repository.findByBusinessId(BUSINESS_ID))
+    }
+
+    @Test
+    fun shouldSaveEditableFieldsAndUpdateTimestamp() {
+        every { resourceCollection.document(RESOURCE_ID) } returns resourceReference
+        every {
+            resourceReference.update(capture(updateFields))
+        } returns writeFuture
+        every { writeFuture.get() } returns mockk<WriteResult>()
+
+        repository.save(
+            expectedResource.copy(
+                name = "Updated name",
+                photoUrl = "gs://bucket/new-photo.jpg",
+                schedule = WeeklySchedule(
+                    monday = listOf(TimeSlot(start = "10:00", end = "18:00"))
+                )
+            )
+        )
+
+        assertEquals("Updated name", updateFields.captured["name"])
+        assertEquals(
+            "gs://bucket/new-photo.jpg",
+            updateFields.captured["photoUrl"]
+        )
+        assertEquals(
+            listOf(mapOf("start" to "10:00", "end" to "18:00")),
+            updateFields.captured["monday"]
+        )
+        assertEquals(emptyList<Any>(), updateFields.captured["tuesday"])
+        assertEquals(
+            true,
+            updateFields.captured["updatedAt"] is FieldValue
+        )
+        verify(exactly = 1) {
+            resourceReference.update(any<Map<String, Any>>())
+        }
+    }
+
+    @Test
+    fun shouldRejectSavingResourceWithoutId() {
+        kotlin.test.assertFailsWith<IllegalArgumentException> {
+            repository.save(BookableResource(name = "Updated name"))
+        }
     }
 
     private companion object {
