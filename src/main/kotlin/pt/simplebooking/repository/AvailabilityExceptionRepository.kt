@@ -21,11 +21,11 @@ class AvailabilityExceptionRepository(
      * exception history: an exception can only overlap the slot if it ends
      * after the slot starts and starts before the slot ends.
      */
-    fun findConflictingException(
+    fun findOverlappingExceptions(
         resourceId: String,
         startAt: Instant,
         endAt: Instant,
-    ): AvailabilityException? {
+    ): List<AvailabilityException> {
         val query = collection
             .whereEqualTo(
                 FirestoreConstants.Fields.AvailabilityException.RESOURCE_ID,
@@ -45,6 +45,6 @@ class AvailabilityExceptionRepository(
         return query.get().get()
             .documents
             .map { AvailabilityExceptionMapper.fromMap(id = it.id, map = it.data) }
-            .firstOrNull { it.overlaps(startAt, endAt) }
+            .filter { it.overlaps(startAt, endAt) }
     }
 }

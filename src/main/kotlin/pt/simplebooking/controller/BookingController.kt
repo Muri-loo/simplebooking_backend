@@ -1,17 +1,22 @@
 package pt.simplebooking.controller
 
+import org.springframework.format.annotation.DateTimeFormat
 import org.springframework.http.ResponseEntity
+import org.springframework.web.bind.annotation.GetMapping
 import org.springframework.web.bind.annotation.PostMapping
 import org.springframework.web.bind.annotation.RequestBody
 import org.springframework.web.bind.annotation.RequestHeader
+import org.springframework.web.bind.annotation.RequestParam
 import org.springframework.web.bind.annotation.RestController
 import pt.simplebooking.config.AppLogger
 import pt.simplebooking.models.dto.request.AdminCreateBookingRequest
 import pt.simplebooking.models.dto.request.CreateBookingRequest
+import pt.simplebooking.models.dto.response.AvailableSlotsResponse
 import pt.simplebooking.models.dto.response.CreateBookingResponse
 import pt.simplebooking.service.BookingService
 import pt.simplebooking.service.FirebaseTokenService
 import pt.simplebooking.service.TurnstileService
+import java.time.LocalDate
 
 @RestController
 class BookingController(
@@ -21,6 +26,16 @@ class BookingController(
 ) {
 
     private val logger = AppLogger.getLogger(BookingController::class.java)
+
+    @GetMapping("/booking/available-slots")
+    fun getAvailableSlotsForResourceOnDate(
+        @RequestParam resourceId: String,
+        @RequestParam serviceId: String,
+        @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) date: LocalDate
+    ): ResponseEntity<AvailableSlotsResponse> =
+        ResponseEntity.ok(
+            bookingService.getAvailableSlotsForResourceOnDate(resourceId, serviceId, date)
+        )
 
     @PostMapping("/booking/create")
     fun createBookingUser(
