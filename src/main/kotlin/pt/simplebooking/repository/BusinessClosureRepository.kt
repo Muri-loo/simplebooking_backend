@@ -5,6 +5,7 @@ import org.springframework.stereotype.Repository
 import pt.simplebooking.config.Firestore as FirestoreConstants
 import pt.simplebooking.mapper.firestore.BusinessClosureMapper
 import pt.simplebooking.models.bo.BusinessClosure
+import java.time.LocalDate
 
 @Repository
 class BusinessClosureRepository(
@@ -13,6 +14,23 @@ class BusinessClosureRepository(
     private val collection by lazy {
         firestore.collection(FirestoreConstants.Collections.BUSINESS_CLOSURES)
     }
+
+    fun findByBusinessIdAndDate(businessId: String, date: LocalDate): List<BusinessClosure> =
+        collection
+            .whereEqualTo(
+                FirestoreConstants.Fields.BusinessClosure.BUSINESS_ID,
+                businessId
+            )
+            .get()
+            .get()
+            .documents
+            .map { document ->
+                BusinessClosureMapper.fromMap(
+                    id = document.id,
+                    map = document.data
+                )
+            }
+            .filter { it.covers(date) && it.deletedAt == null }
 
     fun findByBusinessId(businessId: String): List<BusinessClosure> =
         collection
@@ -30,4 +48,6 @@ class BusinessClosureRepository(
                 )
             }
             .filter { it.deletedAt == null }
+
+
 }

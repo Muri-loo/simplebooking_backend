@@ -68,6 +68,7 @@ class BookingRepositoryTest {
                 any()
             )
         } returns conflictQuery
+        every { conflictQuery.get() } returns queryFuture
 
         every { transaction.get(conflictQuery) } returns queryFuture
         every { queryFuture.get() } returns querySnapshot
@@ -142,6 +143,38 @@ class BookingRepositoryTest {
         val result = repository.create(booking())
 
         assertIs<CreateBookingResult.Created>(result)
+    }
+
+    @Test
+    fun shouldFindOverlappingBookingsAndIgnoreDeletedBookings() {
+        every { querySnapshot.documents } returns listOf(
+            conflictingDocument(
+                Booking(
+                    id = CONFLICTING_BOOKING_ID,
+                    resourceId = RESOURCE_ID,
+                    startAt = START_AT,
+                    durationMinutes = 30
+                )
+            ),
+            conflictingDocument(
+                Booking(
+                    id = "deleted-booking",
+                    resourceId = RESOURCE_ID,
+                    startAt = START_AT,
+                    durationMinutes = 30,
+                    deletedAt = START_AT
+                )
+            )
+        )
+
+        val bookings = repository.findOverlappingBookings(
+            resourceId = RESOURCE_ID,
+            startAt = START_AT.minusSeconds(60),
+            endAt = START_AT.plusSeconds(60 * 60)
+        )
+
+        assertEquals(1, bookings.size)
+        assertEquals(CONFLICTING_BOOKING_ID, bookings.single().id)
     }
 
     private fun conflictingDocument(booking: Booking): QueryDocumentSnapshot {

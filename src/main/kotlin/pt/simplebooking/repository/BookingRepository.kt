@@ -18,6 +18,7 @@ class BookingRepository(
         firestore.collection(FirestoreConstants.Collections.BOOKINGS)
     }
 
+
     fun create(booking: Booking): CreateBookingResult {
         val businessId = requireNotNull(booking.businessId) {
             "businessId is required to create a booking"
@@ -40,7 +41,7 @@ class BookingRepository(
             // and the conflict check below runs against the latest state.
             bookingLockRepository.readResourceLock(transaction, resourceId)
 
-            val conflict = transaction.get(conflictingBookingQuery(resourceId, startAt, endAt))
+            val conflict = transaction.get(overlappingBookingsQuery(resourceId, startAt, endAt))
                 .get()
                 .documents
                 .map { BookingMapper.fromMap(id = it.id, map = it.data) }
@@ -58,7 +59,7 @@ class BookingRepository(
         }.get()
     }
 
-    private fun conflictingBookingQuery(
+    fun overlappingBookingsQuery(
         resourceId: String,
         startAt: Instant,
         endAt: Instant,
@@ -76,15 +77,27 @@ class BookingRepository(
             Date.from(endAt)
         )
 
+    fun findOverlappingBookings(
+        resourceId: String,
+        startAt: Instant,
+        endAt: Instant,
+    ): List<Booking> =
+        overlappingBookingsQuery(resourceId, startAt, endAt)
+            .get()
+            .get()
+            .documents
+            .map { BookingMapper.fromMap(id = it.id, map = it.data) }
+            .filter { it.overlaps(startAt, endAt) }
+
     private fun Booking.overlaps(startAt: Instant, endAt: Instant): Boolean {
         val bookingStart = this.startAt
         val bookingEnd = this.endAt
 
         return deletedAt == null &&
-            bookingStart != null &&
-            bookingEnd != null &&
-            bookingStart.isBefore(endAt) &&
-            bookingEnd.isAfter(startAt)
+                bookingStart != null &&
+                bookingEnd != null &&
+                bookingStart.isBefore(endAt) &&
+                bookingEnd.isAfter(startAt)
     }
 }
 
