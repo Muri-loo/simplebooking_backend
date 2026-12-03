@@ -76,8 +76,11 @@ class BookingService(
             ?: throw BusinessResourceNotFoundException(
                 "Service $serviceId not found for business $businessId"
             )
-        val durationMinutes = service.durationMinutes
-            ?: throw InvalidRequestException("Service $serviceId has no duration")
+        val durationMinutes = if(service.durationMinutes == null || service.durationMinutes <= 0) {
+            throw InvalidRequestException("Service $serviceId has no duration")
+        } else {
+            service.durationMinutes
+        }
 
         val resourceWorkingHours = resource.schedule.slotsFor(date.dayOfWeek)
 
