@@ -3,6 +3,10 @@
 Kotlin/Spring Boot backend for managing bookings, bookable resources, and service catalogs.
 For local setup, Firebase configuration, logging, and CORS details, see [HELP.md](HELP.md).
 
+## Deployment
+
+Deploy to Cloud Run using a Docker-built image: see [DEPLOYMENT.md](DEPLOYMENT.md).
+
 ## How the Project Works
 
 The application follows a layered request flow:

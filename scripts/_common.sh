@@ -1,18 +1,13 @@
 #!/usr/bin/env bash
-# Shared helpers for the deploy scripts. Sourced, never executed directly.
-
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO_ROOT="$(cd "${SCRIPT_DIR}/.." && pwd)"
 
 REGION="europe-west1"
-MEMORY="512Mi"
-CPU="1"
-PORT="8080"
-CONCURRENCY="80"
-TIMEOUT="300"
-RUNTIME="17"
+ARTIFACT_REPOSITORY="simplebooking"
+IMAGE_NAME="simplebooking-backend"
+DOCKER=(docker)
 
 log() { printf '\033[0;36m==>\033[0m %s\n' "$*"; }
 ok() { printf '\033[0;32m  ✓\033[0m %s\n' "$*"; }
@@ -24,9 +19,10 @@ die() {
 
 ensure_tools() {
     command -v gcloud >/dev/null 2>&1 || die "gcloud não encontrado no PATH"
+    command -v docker >/dev/null 2>&1 || die "Docker não encontrado no PATH"
+    command -v git >/dev/null 2>&1 || die "git não encontrado no PATH"
     command -v curl >/dev/null 2>&1 || die "curl não encontrado no PATH"
     command -v python3 >/dev/null 2>&1 || die "python3 não encontrado no PATH"
-    [ -x "${REPO_ROOT}/gradlew" ] || die "gradlew não encontrado em ${REPO_ROOT}"
 }
 
 ensure_auth() {
@@ -36,38 +32,32 @@ ensure_auth() {
     ok "gcloud autenticado como ${account}"
 }
 
-ensure_java() {
-    if [ -z "${JAVA_HOME:-}" ] || ! "${JAVA_HOME}/bin/java" -version >/dev/null 2>&1; then
-        local candidate="${HOME}/.sdkman/candidates/java/current"
-        [ -x "${candidate}/bin/java" ] || die "JAVA_HOME não definido e nenhum JDK em ${candidate}"
-        export JAVA_HOME="${candidate}"
-        export PATH="${JAVA_HOME}/bin:${PATH}"
+ensure_docker_access() {
+    if ! docker info >/dev/null 2>&1; then
+        command -v sudo >/dev/null 2>&1 || die "Sem acesso ao Docker daemon; configura permissões ou instala sudo"
+        sudo -v || die "Não foi possível obter acesso ao Docker daemon"
+        sudo docker info >/dev/null 2>&1 || die "Docker daemon não está disponível"
+        DOCKER=(sudo docker)
     fi
-    ok "Java: $(java -version 2>&1 | head -1)"
 }
 
-# Verifies the target project exists, is ACTIVE, and has the secret the deploy needs.
 ensure_project_ready() {
     local project="$1" secret="$2"
     local state
+
     state="$(gcloud projects describe "${project}" --format='value(lifecycleState)' 2>/dev/null)" \
         || die "Projeto '${project}' inacessível (apagado ou sem permissão)"
     [ "${state}" = "ACTIVE" ] || die "Projeto '${project}' está em ${state}, não ACTIVE"
     ok "Projeto ${project} ACTIVE"
 
-    gcloud secrets describe "${secret}" --project="${project}" >/dev/null 2>&1 \
-        || die "Secret '${secret}' não existe em ${project}. Cria-o antes de deployar."
-    ok "Secret ${secret} presente"
-}
+    gcloud artifacts repositories describe "${ARTIFACT_REPOSITORY}" \
+        --project="${project}" --location="${REGION}" >/dev/null 2>&1 \
+        || die "Artifact Registry '${ARTIFACT_REPOSITORY}' não existe em ${project}/${REGION}"
+    ok "Artifact Registry presente"
 
-run_checks() {
-    if [ "${SKIP_TESTS}" = "true" ]; then
-        warn "Testes saltados (--skip-tests)"
-        return
-    fi
-    log "detekt + testes"
-    ( cd "${REPO_ROOT}" && ./gradlew detekt test --quiet )
-    ok "Build verde"
+    gcloud secrets describe "${secret}" --project="${project}" >/dev/null 2>&1 \
+        || die "Secret '${secret}' não existe em ${project}"
+    ok "Secret ${secret} presente"
 }
 
 confirm_prod() {
@@ -79,29 +69,43 @@ confirm_prod() {
     [ "${answer}" = "prod" ] || die "Cancelado"
 }
 
-deploy_service() {
-    local project="$1" service="$2"
-    shift 2
+build_push_deploy() {
+    local project="$1" service="$2" domain="$3" swagger_enabled="$4"
+    local tag image
+    shift 4
+
+    tag="$(date -u +%Y%m%d%H%M%S)-$(git -C "${REPO_ROOT}" rev-parse --short HEAD)"
+    image="${REGION}-docker.pkg.dev/${project}/${ARTIFACT_REPOSITORY}/${IMAGE_NAME}:${tag}"
+
+    log "Autenticação Docker no Artifact Registry"
+    gcloud auth print-access-token \
+        | "${DOCKER[@]}" login --username=oauth2accesstoken --password-stdin \
+            "https://${REGION}-docker.pkg.dev"
+
+    log "Build da imagem ${image}"
+    ( cd "${REPO_ROOT}" && "${DOCKER[@]}" build --platform linux/amd64 \
+        --build-arg "SKIP_TESTS=${SKIP_TESTS}" -t "${image}" . )
+    "${DOCKER[@]}" push "${image}"
+    ok "Imagem enviada"
 
     log "Deploy ${service} → ${project} (${REGION})"
-    ( cd "${REPO_ROOT}" && gcloud run deploy "${service}" \
-        --source=. \
+    gcloud run deploy "${service}" \
+        --image="${image}" \
         --project="${project}" \
         --region="${REGION}" \
         --allow-unauthenticated \
-        --memory="${MEMORY}" \
-        --cpu="${CPU}" \
+        --memory=512Mi \
+        --cpu=1 \
         --cpu-boost \
-        --port="${PORT}" \
-        --concurrency="${CONCURRENCY}" \
-        --timeout="${TIMEOUT}" \
-        --set-build-env-vars="GOOGLE_RUNTIME_VERSION=${RUNTIME}" \
+        --port=8080 \
+        --concurrency=80 \
+        --timeout=300 \
         "$@" \
-        --quiet )
+        --quiet
+
+    report "${project}" "${service}" "${domain}" "${swagger_enabled}"
 }
 
-# Prints the CertificateProvisioned condition status for a domain mapping.
-# Outputs: True | False | Unknown | MISSING
 domain_cert_status() {
     local project="$1" domain="$2"
     local raw
@@ -125,9 +129,8 @@ print("Unknown")
 '
 }
 
-# Prints status of the service and its custom domain mapping.
 report() {
-    local project="$1" service="$2" domain="${3:-}"
+    local project="$1" service="$2" domain="${3:-}" swagger_enabled="${4:-false}"
     local url revision code
 
     url="$(gcloud run services describe "${service}" --project="${project}" \
@@ -152,12 +155,14 @@ report() {
     code="$(curl -s -o /dev/null -w '%{http_code}' --max-time 60 "${url}/bookable-resources/__smoke__" || true)"
     case "${code}" in
         200 | 404) ok "HTTP ${code} — serviço a responder" ;;
-        000) warn "Sem resposta (cold start?). Repete: curl ${url}/bookable-resources/x" ;;
-        *) warn "HTTP ${code} inesperado — logs: gcloud run services logs read ${service} --project=${project} --region=${REGION}" ;;
+        000) warn "Sem resposta (cold start?). Repete o smoke test mais tarde." ;;
+        *) warn "HTTP ${code} inesperado — consulta os logs do serviço Cloud Run." ;;
     esac
 
     code="$(curl -s -o /dev/null -w '%{http_code}' --max-time 30 "${url}/v3/api-docs" || true)"
-    if [ "${code}" = "404" ]; then
+    if [ "${swagger_enabled}" = "true" ] && [ "${code}" = "200" ]; then
+        ok "Swagger ativo"
+    elif [ "${swagger_enabled}" != "true" ] && [ "${code}" = "404" ]; then
         ok "Swagger desligado"
     else
         warn "Swagger HTTP ${code} — confirma SWAGGER_ENABLED"
