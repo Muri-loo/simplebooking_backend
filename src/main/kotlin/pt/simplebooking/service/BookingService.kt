@@ -17,6 +17,7 @@ import pt.simplebooking.error.ResourceUnavailableException
 import pt.simplebooking.models.bo.BookableResource
 import pt.simplebooking.models.bo.Booking
 import pt.simplebooking.models.bo.BookingOrigin
+import pt.simplebooking.models.bo.BusinessShop
 import pt.simplebooking.models.bo.ServiceItem
 import pt.simplebooking.models.dto.request.AdminCreateBookingRequest
 import pt.simplebooking.models.dto.request.CreateBookingRequest
@@ -166,6 +167,7 @@ class BookingService(
                 services = services.await()
             )
         }
+        requireBusinessExists(businessId)
 
         createBookingCore(
             slot = slot,
@@ -178,16 +180,21 @@ class BookingService(
 
     //PRIVATE METHODS AND HELPERS
     private fun isBusinessOpen(date: LocalDate, businessId: String): Boolean {
-        val business = businessRepository.findById(businessId)
-        if (business == null || business.deletedAt != null) {
-            throw BusinessResourceNotFoundException("Business $businessId was not found")
-        }
+        val business = requireBusinessExists(businessId)
 
         val businessClosures =
             businessClosureRepository.findByBusinessIdAndDate(businessId, date)
         val businessDayOfWeek = date.dayOfWeek.value % DAYS_PER_WEEK
 
         return !business.isClosedOn(businessDayOfWeek) && businessClosures.isEmpty()
+    }
+
+    private fun requireBusinessExists(businessId: String): BusinessShop {
+        val business = businessRepository.findById(businessId)
+        if (business == null || business.deletedAt != null) {
+            throw BusinessResourceNotFoundException("Business $businessId was not found")
+        }
+        return business
     }
 
     /** Independent resource and service reads run concurrently. */

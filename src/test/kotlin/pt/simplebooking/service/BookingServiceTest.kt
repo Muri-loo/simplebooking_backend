@@ -36,6 +36,7 @@ import java.time.LocalDate
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 
+@Suppress("LargeClass")
 class BookingServiceTest {
 
     private val bookableResourceRepository = mockk<BookableResourceRepository>()
@@ -588,7 +589,7 @@ class BookingServiceTest {
 
         assertEquals(BOOKING_ID, response.bookingId)
         verify(exactly = 1) { bookingRepository.create(any()) }
-        verify(exactly = 0) { businessRepository.findById(BUSINESS_ID) }
+        verify(exactly = 1) { businessRepository.findById(BUSINESS_ID) }
         verify(exactly = 0) {
             businessClosureRepository.findByBusinessIdAndDate(BUSINESS_ID, any())
         }
@@ -611,7 +612,7 @@ class BookingServiceTest {
 
         assertEquals(BOOKING_ID, response.bookingId)
         verify(exactly = 1) { bookingRepository.create(any()) }
-        verify(exactly = 0) { businessRepository.findById(BUSINESS_ID) }
+        verify(exactly = 1) { businessRepository.findById(BUSINESS_ID) }
         verify(exactly = 0) {
             businessClosureRepository.findByBusinessIdAndDate(BUSINESS_ID, any())
         }
