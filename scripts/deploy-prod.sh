@@ -5,7 +5,7 @@
 
 source "$(dirname "${BASH_SOURCE[0]}")/_common.sh"
 
-PROJECT="barbershopbooking-ff17d"
+PROJECT="simplebooking-prod"
 SERVICE="simplebookin-backend"
 SECRET="TURNSTILE_SECRET_KEY"
 

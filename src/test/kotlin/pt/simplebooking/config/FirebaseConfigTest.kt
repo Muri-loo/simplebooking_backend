@@ -29,13 +29,13 @@ class FirebaseConfigTest {
     @Test
     fun shouldAcceptKnownProjects() {
         FirebaseConfig("simplebooking-ts-db563")
-        FirebaseConfig("barbershopbooking-ff17d")
+        FirebaseConfig("simplebooking-prod")
     }
 
     @Test
     fun shouldLabelKnownProjects() {
         assertEquals("TEST", FirebaseConfig.environmentLabel("simplebooking-ts-db563"))
-        assertEquals("PRODUCTION", FirebaseConfig.environmentLabel("barbershopbooking-ff17d"))
+        assertEquals("PRODUCTION", FirebaseConfig.environmentLabel("simplebooking-prod"))
         assertEquals("UNKNOWN", FirebaseConfig.environmentLabel("sadasd"))
     }
 }

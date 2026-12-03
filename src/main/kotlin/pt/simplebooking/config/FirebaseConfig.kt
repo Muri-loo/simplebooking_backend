@@ -50,7 +50,7 @@ class FirebaseConfig(
     }
 
     companion object {
-        private const val PRODUCTION_PROJECT_ID = "barbershopbooking-ff17d"
+        private const val PRODUCTION_PROJECT_ID = "simplebooking-prod"
 
         private val TEST_PROJECT_IDS = setOf(
             "simplebooking-ts-db563",

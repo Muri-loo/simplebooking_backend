@@ -7,7 +7,7 @@ Cloud Run.
 | Script | Environment | GCP project | Cloud Run service |
 |---|---|---|---|
 | `scripts/deploy-ts.sh` | Test | `simplebooking-ts-db563` | `simplebooking-backend-ts` |
-| `scripts/deploy-prod.sh` | Production | `barbershopbooking-ff17d` | `simplebookin-backend` |
+| `scripts/deploy-prod.sh` | Production | `simplebooking-prod` | `simplebookin-backend` |
 
 ```bash
 ./scripts/deploy-ts.sh
