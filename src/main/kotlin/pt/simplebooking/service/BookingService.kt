@@ -31,11 +31,9 @@ import pt.simplebooking.repository.BusinessRepository
 import pt.simplebooking.repository.CreateBookingResult
 import pt.simplebooking.repository.ServiceCatalogRepository
 import pt.simplebooking.utils.BookingHelper
-import java.time.DayOfWeek
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
-import java.time.ZonedDateTime
 
 @Service
 @Suppress("LongParameterList", "TooManyFunctions")
@@ -198,7 +196,9 @@ class BookingService(
     }
 
     /** Independent resource and service reads run concurrently. */
-    private suspend fun resolveCustomerSlot(data: CreateBookingRequest): BookingSlot =
+    private suspend fun resolveCustomerSlot(
+        data: CreateBookingRequest
+    ): BookingHelper.BookingSlot =
         coroutineScope {
             val resource = async(Dispatchers.IO) {
                 bookableResourceRepository.findById(data.resourceId)
@@ -226,7 +226,7 @@ class BookingService(
      * availability exception check and the booking creation itself.
      */
     private fun createBookingCore(
-        slot: BookingSlot,
+        slot: BookingHelper.BookingSlot,
         customerName: String?,
         customerPhone: String?,
         customerEmail: String?,
@@ -285,7 +285,7 @@ class BookingService(
         startAt: Instant,
         resource: BookableResource?,
         services: List<ServiceItem>?
-    ): BookingSlot {
+    ): BookingHelper.BookingSlot {
         val resolvedResource = requireResource(businessId, resourceId, resource)
         val service = requireService(serviceId, services)
         val durationMinutes = service.durationMinutes
@@ -302,7 +302,7 @@ class BookingService(
 
         val endAt = startAt.plusSeconds(durationMinutes.toLong() * SECONDS_PER_MINUTE)
 
-        return BookingSlot(
+        return BookingHelper.BookingSlot(
             businessId = businessId,
             resource = resolvedResource,
             service = service,
@@ -312,7 +312,7 @@ class BookingService(
         )
     }
 
-    private fun requireWorkingWeekDay(slot: BookingSlot) {
+    private fun requireWorkingWeekDay(slot: BookingHelper.BookingSlot) {
         if (slot.resource.schedule.slotsFor(slot.dayOfWeek).isEmpty()) {
             throw ResourceUnavailableException(
                 "Resource ${slot.resourceId} is unavailable for the requested slot: " +
@@ -321,7 +321,7 @@ class BookingService(
         }
     }
 
-    private fun requireDuringProfessionalWorkingHours(slot: BookingSlot) {
+    private fun requireDuringProfessionalWorkingHours(slot: BookingHelper.BookingSlot) {
         val insideWorkingHours = slot.resource.schedule.covers(
             dayOfWeek = slot.dayOfWeek,
             startMinute = slot.startMinute,
@@ -403,42 +403,8 @@ class BookingService(
     private fun millisBetween(from: Long, to: Long): Long =
         (to - from) / NANOS_PER_MILLISECOND
 
-    private data class BookingSlot(
-        val businessId: String,
-        val resource: BookableResource,
-        val service: ServiceItem,
-        val durationMinutes: Int,
-        val start: ZonedDateTime,
-        val end: ZonedDateTime
-    ) {
-        val resourceId: String
-            get() = resource.id.orEmpty()
-
-        val serviceId: String
-            get() = service.id.orEmpty()
-
-        val startAt: Instant
-            get() = start.toInstant()
-
-        val endAt: Instant
-            get() = end.toInstant()
-
-        val date: LocalDate
-            get() = start.toLocalDate()
-
-        val dayOfWeek: DayOfWeek
-            get() = start.dayOfWeek
-
-        val startMinute: Int
-            get() = start.hour * MINUTES_PER_HOUR + start.minute
-
-        val endMinute: Int
-            get() = end.hour * MINUTES_PER_HOUR + end.minute
-    }
-
     private companion object {
         const val SECONDS_PER_MINUTE = 60L
-        const val MINUTES_PER_HOUR = 60
         const val DAYS_PER_WEEK = 7
         const val BOOKING_CONFIRMED = "CONFIRMED"
         const val NANOS_PER_MILLISECOND = 1_000_000L
