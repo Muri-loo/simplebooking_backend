@@ -13,7 +13,7 @@ import pt.simplebooking.repository.BookableResourceRepository
 @Service
 class BookableResourceService(
     private val bookableResourceRepository: BookableResourceRepository,
-    private val firebaseTokenService: FirebaseTokenService
+    private val firebaseTokenService: FirebaseTokenService,
     private val storageUrlService: StorageUrlService
 ) {
     fun editBookableResource(
