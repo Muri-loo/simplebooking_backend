@@ -11,6 +11,8 @@ mapstruct = "1.6.3"
 springdoc = "3.0.0"
 coroutines = "1.10.2"
 jacoco = "0.8.13"
+conscrypt = "2.10.0"
+objenesis = "3.4"
 
 
 [libraries]
@@ -24,6 +26,8 @@ mapstruct = { module = "org.mapstruct:mapstruct", version.ref = "mapstruct" }
 mapstructProcessor = { module = "org.mapstruct:mapstruct-processor", version.ref = "mapstruct" }
 springdoc-openapi-starter-webmvc-ui = { module = "org.springdoc:springdoc-openapi-starter-webmvc-ui", version.ref = "springdoc" }
 kotlinxCoroutinesCore = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-core", version.ref = "coroutines" }
+conscryptOpenjdkUber = { module = "org.conscrypt:conscrypt-openjdk-uber", version.ref = "conscrypt" }
+objenesis = { module = "org.objenesis:objenesis", version.ref = "objenesis" }
 
 [plugins]
 kotlinJvm = { id = "org.jetbrains.kotlin.jvm", version.ref = "kotlin" }

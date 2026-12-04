@@ -41,6 +41,11 @@ dependencies {
 	testImplementation("org.jetbrains.kotlin:kotlin-test-junit5")
 	testImplementation(libs.mockk)
 	testRuntimeOnly("org.junit.platform:junit-platform-launcher")
+
+	constraints {
+		implementation(libs.conscryptOpenjdkUber)
+		testImplementation(libs.objenesis)
+	}
 }
 
 kapt {
