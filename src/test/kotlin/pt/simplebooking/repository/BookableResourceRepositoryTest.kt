@@ -18,6 +18,7 @@ import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import pt.simplebooking.config.Firestore as FirestoreConstants
 import pt.simplebooking.models.bo.BookableResource
+import pt.simplebooking.models.bo.BookableResourceEditableField
 import pt.simplebooking.models.bo.TimeSlot
 import pt.simplebooking.models.bo.WeeklySchedule
 import java.time.Instant
@@ -156,6 +157,29 @@ class BookableResourceRepositoryTest {
         verify(exactly = 1) {
             resourceReference.update(any<Map<String, Any>>())
         }
+    }
+
+    @Test
+    fun shouldSaveOnlyRequestedEditableFields() {
+        every { resourceCollection.document(RESOURCE_ID) } returns resourceReference
+        every {
+            resourceReference.update(capture(updateFields))
+        } returns writeFuture
+        every { writeFuture.get() } returns mockk<WriteResult>()
+
+        repository.save(
+            expectedResource.copy(
+                name = "Updated name",
+                photoUrl = "gs://bucket/new-photo.jpg",
+                schedule = WeeklySchedule(
+                    monday = listOf(TimeSlot(start = "10:00", end = "18:00"))
+                )
+            ),
+            setOf(BookableResourceEditableField.NAME)
+        )
+
+        assertEquals(setOf("name", "updatedAt"), updateFields.captured.keys)
+        assertEquals("Updated name", updateFields.captured["name"])
     }
 
     @Test

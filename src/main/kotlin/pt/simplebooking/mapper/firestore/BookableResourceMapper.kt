@@ -3,6 +3,7 @@ package pt.simplebooking.mapper.firestore
 import com.google.cloud.Timestamp
 import pt.simplebooking.config.Firestore
 import pt.simplebooking.models.bo.BookableResource
+import pt.simplebooking.models.bo.BookableResourceEditableField
 import pt.simplebooking.models.bo.TimeSlot
 import pt.simplebooking.models.bo.WeeklySchedule
 import java.time.Instant
@@ -10,16 +11,26 @@ import kotlin.collections.get
 
 object BookableResourceMapper {
 
-    fun editableFields(resource: BookableResource): Map<String, Any> = buildMap {
-        putIfPresent(Firestore.Fields.BookableResource.NAME, resource.name)
-        putIfPresent(Firestore.Fields.BookableResource.PHOTO_URL, resource.photoUrl)
-        putSlots(Firestore.Fields.BookableResource.MONDAY, resource.schedule.monday)
-        putSlots(Firestore.Fields.BookableResource.TUESDAY, resource.schedule.tuesday)
-        putSlots(Firestore.Fields.BookableResource.WEDNESDAY, resource.schedule.wednesday)
-        putSlots(Firestore.Fields.BookableResource.THURSDAY, resource.schedule.thursday)
-        putSlots(Firestore.Fields.BookableResource.FRIDAY, resource.schedule.friday)
-        putSlots(Firestore.Fields.BookableResource.SATURDAY, resource.schedule.saturday)
-        putSlots(Firestore.Fields.BookableResource.SUNDAY, resource.schedule.sunday)
+    fun editableFields(
+        resource: BookableResource,
+        fields: Set<BookableResourceEditableField> =
+            BookableResourceEditableField.entries.toSet()
+    ): Map<String, Any> = buildMap {
+        if (BookableResourceEditableField.NAME in fields) {
+            putIfPresent(Firestore.Fields.BookableResource.NAME, resource.name)
+        }
+        if (BookableResourceEditableField.PHOTO_URL in fields) {
+            putIfPresent(Firestore.Fields.BookableResource.PHOTO_URL, resource.photoUrl)
+        }
+        if (BookableResourceEditableField.SCHEDULE in fields) {
+            putSlots(Firestore.Fields.BookableResource.MONDAY, resource.schedule.monday)
+            putSlots(Firestore.Fields.BookableResource.TUESDAY, resource.schedule.tuesday)
+            putSlots(Firestore.Fields.BookableResource.WEDNESDAY, resource.schedule.wednesday)
+            putSlots(Firestore.Fields.BookableResource.THURSDAY, resource.schedule.thursday)
+            putSlots(Firestore.Fields.BookableResource.FRIDAY, resource.schedule.friday)
+            putSlots(Firestore.Fields.BookableResource.SATURDAY, resource.schedule.saturday)
+            putSlots(Firestore.Fields.BookableResource.SUNDAY, resource.schedule.sunday)
+        }
     }
 
     fun fromMap(id: String?, map: Map<String, Any>): BookableResource =

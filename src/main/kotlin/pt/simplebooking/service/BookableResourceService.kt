@@ -6,6 +6,7 @@ import pt.simplebooking.error.BusinessAccessDeniedException
 import pt.simplebooking.error.BusinessResourceNotFoundException
 import pt.simplebooking.error.InvalidRequestException
 import pt.simplebooking.models.bo.BookableResource
+import pt.simplebooking.models.bo.BookableResourceEditableField
 import pt.simplebooking.models.dto.request.EditBookableResourceRequest
 import pt.simplebooking.models.dto.response.BookableResourceResponse
 import pt.simplebooking.repository.BookableResourceRepository
@@ -40,7 +41,12 @@ class BookableResourceService(
             photoUrl = request.photoUrl ?: resource.photoUrl,
             schedule = request.schedule ?: resource.schedule
         )
-        bookableResourceRepository.save(updatedResource)
+        val updatedFields = buildSet {
+            if (request.name != null) add(BookableResourceEditableField.NAME)
+            if (request.photoUrl != null) add(BookableResourceEditableField.PHOTO_URL)
+            if (request.schedule != null) add(BookableResourceEditableField.SCHEDULE)
+        }
+        bookableResourceRepository.save(updatedResource, updatedFields)
     }
 
     private fun validateEditRequest(resourceId: String, request: EditBookableResourceRequest) {

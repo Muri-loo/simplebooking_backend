@@ -13,6 +13,7 @@ import pt.simplebooking.error.BusinessAccessDeniedException
 import pt.simplebooking.error.BusinessResourceNotFoundException
 import pt.simplebooking.error.InvalidRequestException
 import pt.simplebooking.models.bo.BookableResource
+import pt.simplebooking.models.bo.BookableResourceEditableField
 import pt.simplebooking.models.bo.TimeSlot
 import pt.simplebooking.models.bo.WeeklySchedule
 import pt.simplebooking.models.dto.request.EditBookableResourceRequest
@@ -32,11 +33,11 @@ class BookableResourceServiceTest {
 
     @BeforeEach
     fun setup() {
-        service = BookableResourceService(mockBookableResourceRepository, storageUrlService)
         every { storageUrlService.resolve(PHOTO_URL) } returns RESOLVED_PHOTO_URL
         service = BookableResourceService(
             mockBookableResourceRepository,
-            mockFirebaseTokenService
+            mockFirebaseTokenService,
+            storageUrlService
         )
     }
 
@@ -60,7 +61,7 @@ class BookableResourceServiceTest {
             schedule = originalSchedule
         )
         every {
-            mockBookableResourceRepository.save(capture(savedResource))
+            mockBookableResourceRepository.save(capture(savedResource), any())
         } just runs
 
         service.editBookableResource(
@@ -81,6 +82,15 @@ class BookableResourceServiceTest {
         }
         verify(exactly = 1) {
             mockFirebaseTokenService.verifyBusinessOwnership(decodedToken, BUSINESS_ID)
+        }
+        verify(exactly = 1) {
+            mockBookableResourceRepository.save(
+                any(),
+                setOf(
+                    BookableResourceEditableField.NAME,
+                    BookableResourceEditableField.SCHEDULE
+                )
+            )
         }
     }
 
