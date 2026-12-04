@@ -43,7 +43,7 @@ jobs:
           retention-days: 7
 
       - name: SonarQube Scan
-        uses: SonarSource/sonarqube-scan-action@v8
+        uses: SonarSource/sonarqube-scan-action@70bad232163b09d998ea0707ee80c0ec80798c16 # v8
         with:
           args: >
             -Dsonar.projectKey=Muri-loo_simplebooking_backend
