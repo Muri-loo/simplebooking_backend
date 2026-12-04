@@ -25,6 +25,7 @@ ensure_tools
 ensure_auth
 ensure_docker_access
 ensure_project_ready "${PROJECT}" "${SECRET}"
+ensure_storage_signing "${PROJECT}"
 
 if [ "${SKIP_TESTS}" = "true" ]; then
     warn "Testes saltados (--skip-tests)"
@@ -32,5 +33,5 @@ fi
 
 SWAGGER_ENABLED="${SWAGGER_ENABLED:-false}"
 build_push_deploy "${PROJECT}" "${SERVICE}" "ts.api.simplebooking.pt" "${SWAGGER_ENABLED}" \
-    --set-env-vars="^@^FIREBASE_PROJECT_ID=${PROJECT}@CORS_ALLOWED_ORIGINS=http://localhost:5173,https://ts.simplebooking.pt@SWAGGER_ENABLED=${SWAGGER_ENABLED}" \
+    --set-env-vars="^@^FIREBASE_PROJECT_ID=${PROJECT}@FIREBASE_STORAGE_BUCKET=${PROJECT}.firebasestorage.app@CORS_ALLOWED_ORIGINS=http://localhost:5173,https://ts.simplebooking.pt@SWAGGER_ENABLED=${SWAGGER_ENABLED}" \
     --update-secrets="TURNSTILE_SECRET_KEY=${SECRET}:latest"
