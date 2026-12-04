@@ -25,5 +25,9 @@ interface BusinessDetailsResponseMapper {
         target = "id",
         expression = "java(Objects.requireNonNull(closure.getId(), \"Business closure ID is missing\"))"
     )
+    @Mapping(
+        target = "isPremium",
+        source = "businessShop.premium"
+    )
     fun toClosureDTO(closure: BusinessClosure): BusinessClosureResponse
 }
