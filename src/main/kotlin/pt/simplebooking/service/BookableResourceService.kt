@@ -8,7 +8,8 @@ import pt.simplebooking.repository.BookableResourceRepository
 
 @Service
 class BookableResourceService(
-    private val bookableResourceRepository: BookableResourceRepository
+    private val bookableResourceRepository: BookableResourceRepository,
+    private val storageUrlService: StorageUrlService
 ) {
     fun getBookableResourcesByBusinessId(businessId: String): List<BookableResourceResponse> {
         if (businessId.isBlank()) {
@@ -22,7 +23,7 @@ class BookableResourceService(
                 BookableResourceResponse(
                     id = id,
                     name = name,
-                    photoUrl = resource.photoUrl
+                    photoUrl = resource.photoUrl?.let(storageUrlService::resolve)
                 )
             }
             .ifEmpty {

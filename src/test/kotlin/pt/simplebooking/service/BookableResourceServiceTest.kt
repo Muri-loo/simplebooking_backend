@@ -18,10 +18,12 @@ class BookableResourceServiceTest {
     private lateinit var service: BookableResourceService
 
     private val mockBookableResourceRepository = mockk<BookableResourceRepository>()
+    private val storageUrlService = mockk<StorageUrlService>()
 
     @BeforeEach
     fun setup() {
-        service = BookableResourceService(mockBookableResourceRepository)
+        service = BookableResourceService(mockBookableResourceRepository, storageUrlService)
+        every { storageUrlService.resolve(PHOTO_URL) } returns RESOLVED_PHOTO_URL
     }
 
     @Test
@@ -54,7 +56,7 @@ class BookableResourceServiceTest {
                 BookableResourceResponse(
                     id = RESOURCE_ID,
                     name = RESOURCE_NAME,
-                    photoUrl = PHOTO_URL
+                    photoUrl = RESOLVED_PHOTO_URL
                 ),
                 BookableResourceResponse(
                     id = SECOND_RESOURCE_ID,
@@ -147,5 +149,6 @@ class BookableResourceServiceTest {
         const val RESOURCE_NAME = "Rodrigo Camões Sintra"
         const val SECOND_RESOURCE_NAME = "Ana Silva"
         const val PHOTO_URL = "gs://bucket/businesses/9rUlQpKhQaPy4zOLTlir/photo.jpg"
+        const val RESOLVED_PHOTO_URL = "https://storage.example.com/signed-photo"
     }
 }

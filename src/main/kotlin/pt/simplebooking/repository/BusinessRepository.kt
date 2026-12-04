@@ -29,4 +29,20 @@ class BusinessRepository(
             map = document.data.orEmpty()
         )
     }
+
+    fun findBySlug(slug: String): BusinessShop? {
+        val document = collection
+            .whereEqualTo(FirestoreConstants.Fields.BusinessShop.SLUG, slug)
+            .limit(1)
+            .get()
+            .get()
+            .documents
+            .firstOrNull()
+            ?: return null
+
+        return BusinessShopMapper.fromMap(
+            id = document.id,
+            map = document.data
+        )
+    }
 }
