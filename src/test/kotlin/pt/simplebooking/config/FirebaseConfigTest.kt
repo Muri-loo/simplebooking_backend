@@ -39,3 +39,4 @@ class FirebaseConfigTest {
         assertEquals("UNKNOWN", FirebaseConfig.environmentLabel("sadasd"))
     }
 }
+

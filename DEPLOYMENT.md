@@ -26,6 +26,11 @@ The existing Artifact Registry repository (`simplebooking`) and `TURNSTILE_SECRE
 must be present in each project. The Cloud Run service account needs
 `roles/secretmanager.secretAccessor` on that secret.
 
+Both scripts set `FIREBASE_STORAGE_BUCKET` to `<project-id>.firebasestorage.app`. This is required
+for resolving `gs://` image paths into signed URLs. V4 URL signing uses the IAM `signBlob` API, so
+the scripts grant `roles/iam.serviceAccountTokenCreator` to the default compute service account on
+itself. IAM changes can take a minute to propagate after the first deploy.
+
 For production, optionally set `CORS_ALLOWED_ORIGINS` before running the script. If not set, the
 application defaults in `application.properties` are used. Swagger is explicitly disabled in
 production.
