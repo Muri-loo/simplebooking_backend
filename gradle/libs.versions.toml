@@ -10,6 +10,7 @@ mockk = "1.14.5"
 mapstruct = "1.6.3"
 springdoc = "3.0.0"
 coroutines = "1.10.2"
+jacoco = "0.8.13"
 
 
 [libraries]
@@ -31,3 +32,4 @@ kotlinKapt = { id = "org.jetbrains.kotlin.kapt", version.ref = "kotlin" }
 springBoot = { id = "org.springframework.boot", version.ref = "springBoot" }
 springDependencyManagement = { id = "io.spring.dependency-management", version.ref = "springDependencyManagement" }
 detekt = { id = "dev.detekt", version.ref = "detekt" }
+jacoco = { id = "jacoco" }

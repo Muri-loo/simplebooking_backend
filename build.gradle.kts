@@ -5,6 +5,7 @@ plugins {
 	alias(libs.plugins.springBoot)
 	alias(libs.plugins.springDependencyManagement)
 	alias(libs.plugins.detekt)
+	alias(libs.plugins.jacoco)
 }
 
 group = "pt.simplebooking"
@@ -33,7 +34,7 @@ dependencies {
 	implementation(libs.guava)
 	implementation(libs.commonsCodec)
 	implementation(libs.kotlinxCoroutinesCore)
-	dependencies {implementation(libs.springdoc.openapi.starter.webmvc.ui)	}
+	implementation(libs.springdoc.openapi.starter.webmvc.ui)
 	implementation("org.springframework.boot:spring-boot-starter-webmvc")
 	developmentOnly("org.springframework.boot:spring-boot-devtools")
 	testImplementation("org.springframework.boot:spring-boot-starter-webmvc-test")
@@ -54,4 +55,19 @@ kotlin {
 
 tasks.withType<Test> {
 	useJUnitPlatform()
+	finalizedBy(tasks.jacocoTestReport)
+}
+
+jacoco {
+	toolVersion = libs.versions.jacoco.get()
+}
+
+tasks.jacocoTestReport {
+	dependsOn(tasks.test)
+
+	reports {
+		xml.required.set(true)
+		html.required.set(true)
+		csv.required.set(false)
+	}
 }
