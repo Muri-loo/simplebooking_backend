@@ -250,6 +250,67 @@ class BookableResourceServiceTest {
         }
     }
 
+    @Test
+    fun shouldRejectScheduleSlotWithMissingTimes() {
+        assertFailsWith<InvalidRequestException> {
+            service.editBookableResource(
+                resourceId = RESOURCE_ID,
+                decodedToken = decodedToken,
+                request = EditBookableResourceRequest(
+                    resourceId = RESOURCE_ID,
+                    schedule = WeeklySchedule(monday = listOf(TimeSlot()))
+                )
+            )
+        }
+
+        verify(exactly = 0) {
+            mockBookableResourceRepository.findById(any())
+        }
+        verify(exactly = 0) {
+            mockBookableResourceRepository.save(any(), any())
+        }
+    }
+
+    @Test
+    fun shouldRejectScheduleSlotWithInvalidTime() {
+        assertFailsWith<InvalidRequestException> {
+            service.editBookableResource(
+                resourceId = RESOURCE_ID,
+                decodedToken = decodedToken,
+                request = EditBookableResourceRequest(
+                    resourceId = RESOURCE_ID,
+                    schedule = WeeklySchedule(
+                        monday = listOf(TimeSlot(start = "not-a-time", end = "17:00"))
+                    )
+                )
+            )
+        }
+
+        verify(exactly = 0) {
+            mockBookableResourceRepository.findById(any())
+        }
+    }
+
+    @Test
+    fun shouldRejectScheduleSlotThatEndsBeforeItStarts() {
+        assertFailsWith<InvalidRequestException> {
+            service.editBookableResource(
+                resourceId = RESOURCE_ID,
+                decodedToken = decodedToken,
+                request = EditBookableResourceRequest(
+                    resourceId = RESOURCE_ID,
+                    schedule = WeeklySchedule(
+                        monday = listOf(TimeSlot(start = "17:00", end = "09:00"))
+                    )
+                )
+            )
+        }
+
+        verify(exactly = 0) {
+            mockBookableResourceRepository.findById(any())
+        }
+    }
+
     private companion object {
         const val BUSINESS_ID = "9rUlQpKhQaPy4zOLTlir"
         const val RESOURCE_ID = "resource-doc-1"

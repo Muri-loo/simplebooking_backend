@@ -10,6 +10,7 @@ import pt.simplebooking.models.bo.BookableResourceEditableField
 import pt.simplebooking.models.dto.request.EditBookableResourceRequest
 import pt.simplebooking.models.dto.response.BookableResourceResponse
 import pt.simplebooking.repository.BookableResourceRepository
+import pt.simplebooking.utils.ScheduleHelper
 
 @Service
 class BookableResourceService(
@@ -61,6 +62,8 @@ class BookableResourceService(
         if (validationMessage != null) {
             throw InvalidRequestException(validationMessage)
         }
+
+        request.schedule?.let { ScheduleHelper.validate(it) }
     }
 
     private fun ensureResourceIsActive(resourceId: String, resource: BookableResource) {
