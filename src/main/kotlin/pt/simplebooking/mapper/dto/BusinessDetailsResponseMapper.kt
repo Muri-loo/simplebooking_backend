@@ -14,6 +14,7 @@ interface BusinessDetailsResponseMapper {
         target = "id",
         expression = "java(Objects.requireNonNull(businessShop.getId(), \"Business ID is missing\"))"
     )
+    @Mapping(target = "isPremium", source = "businessShop.premium")
     @Mapping(target = "weeklyClosedDays", source = "businessShop.closedDays")
     @Mapping(target = "businessClosures", source = "businessClosures")
     fun toDTO(
@@ -24,10 +25,6 @@ interface BusinessDetailsResponseMapper {
     @Mapping(
         target = "id",
         expression = "java(Objects.requireNonNull(closure.getId(), \"Business closure ID is missing\"))"
-    )
-    @Mapping(
-        target = "isPremium",
-        source = "businessShop.premium"
     )
     fun toClosureDTO(closure: BusinessClosure): BusinessClosureResponse
 }
