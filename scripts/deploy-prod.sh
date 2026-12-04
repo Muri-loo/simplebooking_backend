@@ -25,8 +25,8 @@ ensure_tools
 ensure_auth
 ensure_docker_access
 ensure_project_ready "${PROJECT}" "${SECRET}"
-ensure_storage_signing "${PROJECT}"
 confirm_prod
+ensure_storage_signing "${PROJECT}"
 
 ENV_VARS="^@^FIREBASE_PROJECT_ID=${PROJECT}@FIREBASE_STORAGE_BUCKET=${PROJECT}.firebasestorage.app@SWAGGER_ENABLED=false"
 if [ -n "${CORS_ALLOWED_ORIGINS:-}" ]; then
