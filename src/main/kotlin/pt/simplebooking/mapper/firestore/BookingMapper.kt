@@ -13,6 +13,7 @@ object BookingMapper {
         businessId = map.string(Firestore.Fields.Booking.BUSINESS_ID),
         resourceId = map.string(Firestore.Fields.Booking.RESOURCE_ID),
         serviceId = map.string(Firestore.Fields.Booking.SERVICE_ID),
+        recurringSeriesId = map.string(Firestore.Fields.Booking.RECURRING_SERIES_ID),
         serviceName = map.string(Firestore.Fields.Booking.SERVICE_NAME),
         customerName = map.string(Firestore.Fields.Booking.CUSTOMER_NAME),
         customerEmail = map.string(Firestore.Fields.Booking.CUSTOMER_EMAIL),
@@ -33,6 +34,7 @@ object BookingMapper {
         putIfPresent(Firestore.Fields.Booking.BUSINESS_ID, booking.businessId)
         putIfPresent(Firestore.Fields.Booking.RESOURCE_ID, booking.resourceId)
         putIfPresent(Firestore.Fields.Booking.SERVICE_ID, booking.serviceId)
+        putIfPresent(Firestore.Fields.Booking.RECURRING_SERIES_ID, booking.recurringSeriesId)
         putIfPresent(Firestore.Fields.Booking.SERVICE_NAME, booking.serviceName)
         putIfPresent(Firestore.Fields.Booking.CUSTOMER_NAME, booking.customerName)
         putIfPresent(Firestore.Fields.Booking.CUSTOMER_EMAIL, booking.customerEmail)
