@@ -36,6 +36,7 @@ class BusinessControllerTest {
             address = "Rua Principal",
             locality = "Lisboa",
             floor = null,
+            isPremium = true,
             weeklyClosedDays = listOf(0, 6),
             businessClosures = listOf(
                 pt.simplebooking.models.dto.response.BusinessClosureResponse(
@@ -52,6 +53,7 @@ class BusinessControllerTest {
             .andExpect(jsonPath("$.id").value(BUSINESS_ID))
             .andExpect(jsonPath("$.name").value("Simple Booking"))
             .andExpect(jsonPath("$.slug").value(SLUG))
+            .andExpect(jsonPath("$.isPremium").value(true))
             .andExpect(jsonPath("$.weeklyClosedDays[0]").value(0))
             .andExpect(jsonPath("$.weeklyClosedDays[1]").value(6))
             .andExpect(jsonPath("$.businessClosures[0].name").value("Holiday"))

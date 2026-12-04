@@ -18,6 +18,7 @@ object BusinessShopMapper {
             locality = map.string(Firestore.Fields.BusinessShop.LOCALITY),
             floor = map.string(Firestore.Fields.BusinessShop.FLOOR),
             closedDays = map.closedDays(Firestore.Fields.BusinessShop.CLOSED_DAYS),
+            isPremium = map.boolean(Firestore.Fields.BusinessShop.IS_PREMIUM),
             deletedAt = map.instant(Firestore.Fields.BusinessShop.DELETED_AT)
         )
 
@@ -28,6 +29,9 @@ object BusinessShopMapper {
         (this[key] as? List<*>)
             .orEmpty()
             .mapNotNull { (it as? Number)?.toInt() }
+
+    private fun Map<String, Any>.boolean(key: String): Boolean =
+        this[key] as? Boolean ?: false
 
     private fun Map<String, Any>.instant(key: String): Instant? =
         (this[key] as? Timestamp)?.let {
