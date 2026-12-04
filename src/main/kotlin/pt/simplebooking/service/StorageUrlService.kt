@@ -4,6 +4,7 @@ import com.google.cloud.storage.BlobInfo
 import com.google.cloud.storage.Storage
 import org.springframework.beans.factory.annotation.Value
 import org.springframework.stereotype.Service
+import pt.simplebooking.config.AppLogger
 import java.util.concurrent.TimeUnit
 
 @Service
@@ -14,6 +15,8 @@ class StorageUrlService(
     private val bucketName: String
 ) {
 
+    private val logger = AppLogger.getLogger(StorageUrlService::class.java)
+
     fun resolve(gsUrl: String): String? {
         val objectPath = gsUrl
             .takeIf { it.startsWith(GS_SCHEME) }
@@ -23,7 +26,13 @@ class StorageUrlService(
             ?.takeIf { it.isNotBlank() }
             ?: return null
 
-        return storage.get(bucketName, objectPath)?.let { blob ->
+        return runCatching { signedUrl(objectPath) }
+            .onFailure { logger.warn("Failed to resolve storage URL for {}", gsUrl, it) }
+            .getOrNull()
+    }
+
+    private fun signedUrl(objectPath: String): String? =
+        storage.get(bucketName, objectPath)?.let { blob ->
             storage.signUrl(
                 BlobInfo.newBuilder(bucketName, blob.name).build(),
                 SIGNED_URL_TTL_MINUTES,
@@ -31,7 +40,6 @@ class StorageUrlService(
                 Storage.SignUrlOption.withV4Signature()
             ).toString()
         }
-    }
 
     private companion object {
         const val GS_SCHEME = "gs://"
