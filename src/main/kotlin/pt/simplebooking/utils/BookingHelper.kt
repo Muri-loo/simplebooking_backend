@@ -2,15 +2,53 @@ package pt.simplebooking.utils
 
 import pt.simplebooking.config.Firestore
 import pt.simplebooking.models.bo.AvailabilityException
+import pt.simplebooking.models.bo.BookableResource
 import pt.simplebooking.models.bo.Booking
+import pt.simplebooking.models.bo.ServiceItem
 import pt.simplebooking.models.bo.TimeSlot
 import pt.simplebooking.models.dto.response.AvailableSlotResponse
+import java.time.DayOfWeek
+import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalTime
 import java.time.ZoneId
+import java.time.ZonedDateTime
 import java.time.format.DateTimeFormatter
 
 object BookingHelper {
+    data class BookingSlot(
+        val businessId: String,
+        val resource: BookableResource,
+        val service: ServiceItem,
+        val durationMinutes: Int,
+        val start: ZonedDateTime,
+        val end: ZonedDateTime
+    ) {
+        val resourceId: String
+            get() = resource.id.orEmpty()
+
+        val serviceId: String
+            get() = service.id.orEmpty()
+
+        val startAt: Instant
+            get() = start.toInstant()
+
+        val endAt: Instant
+            get() = end.toInstant()
+
+        val date: LocalDate
+            get() = start.toLocalDate()
+
+        val dayOfWeek: DayOfWeek
+            get() = start.dayOfWeek
+
+        val startMinute: Int
+            get() = start.hour * 60 + start.minute
+
+        val endMinute: Int
+            get() = end.hour * 60 + end.minute
+    }
+
     fun buildSlotsForTheDay(
         date: LocalDate,
         zoneId: ZoneId,
