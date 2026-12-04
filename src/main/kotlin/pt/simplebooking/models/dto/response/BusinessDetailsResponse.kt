@@ -9,6 +9,7 @@ data class BusinessDetailsResponse(
     val address: String?,
     val locality: String?,
     val floor: String?,
+    val isPremium: Boolean,
     val weeklyClosedDays: List<Int>,
     val businessClosures: List<BusinessClosureResponse>
 )

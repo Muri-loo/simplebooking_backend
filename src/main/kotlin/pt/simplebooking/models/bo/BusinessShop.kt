@@ -12,6 +12,7 @@ data class BusinessShop(
     val locality: String? = null,
     val floor: String? = null,
     val closedDays: List<Int> = emptyList(),
+    val isPremium: Boolean = false,
     val deletedAt: Instant? = null
 ) {
     fun isClosedOn(dayOfWeek: Int): Boolean = dayOfWeek in closedDays
