@@ -115,6 +115,7 @@ object Firestore {
             const val LOCALITY = "locality"
             const val FLOOR = "floor"
             const val CLOSED_DAYS = "closedDays"
+            const val IS_PREMIUM = "isPremium"
             const val DELETED_AT = "deletedAt"
             const val UPDATED_AT = "updatedAt"
         }

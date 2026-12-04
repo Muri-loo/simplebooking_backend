@@ -6,6 +6,7 @@ import java.time.LocalDate
 data class BusinessClosure(
     val id: String? = null,
     val businessId: String? = null,
+    val name: String? = null,
     val startDate: LocalDate? = null,
     val endDate: LocalDate? = null,
     val deletedAt: Instant? = null

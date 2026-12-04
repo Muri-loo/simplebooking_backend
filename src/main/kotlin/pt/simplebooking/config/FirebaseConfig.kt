@@ -9,6 +9,8 @@ import com.google.cloud.firestore.Firestore
 import org.springframework.beans.factory.annotation.Value
 import org.springframework.context.annotation.Bean
 import org.springframework.context.annotation.Configuration
+import com.google.cloud.storage.Storage
+import com.google.cloud.storage.StorageOptions
 
 @Configuration
 class FirebaseConfig(
@@ -47,6 +49,11 @@ class FirebaseConfig(
     @Bean
     fun firestore(firebaseApp: FirebaseApp): Firestore {
         return FirestoreClient.getFirestore(firebaseApp)
+    }
+
+    @Bean
+    fun googleCloudStorage(): Storage {
+        return StorageOptions.getDefaultInstance().service
     }
 
     companion object {

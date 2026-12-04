@@ -12,6 +12,7 @@ object BusinessClosureMapper {
         BusinessClosure(
             id = id,
             businessId = map.string(Firestore.Fields.BusinessClosure.BUSINESS_ID),
+            name = map.string(Firestore.Fields.BusinessClosure.NAME),
             startDate = map.date(Firestore.Fields.BusinessClosure.START_DATE),
             endDate = map.date(Firestore.Fields.BusinessClosure.END_DATE),
             deletedAt = map.instant(Firestore.Fields.BusinessClosure.DELETED_AT)

@@ -14,6 +14,7 @@ import pt.simplebooking.repository.BookableResourceRepository
 class BookableResourceService(
     private val bookableResourceRepository: BookableResourceRepository,
     private val firebaseTokenService: FirebaseTokenService
+    private val storageUrlService: StorageUrlService
 ) {
     fun editBookableResource(
         resourceId: String,
@@ -76,7 +77,7 @@ class BookableResourceService(
                 BookableResourceResponse(
                     id = id,
                     name = name,
-                    photoUrl = resource.photoUrl
+                    photoUrl = resource.photoUrl?.let(storageUrlService::resolve)
                 )
             }
             .ifEmpty {

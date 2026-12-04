@@ -60,6 +60,19 @@ ensure_project_ready() {
     ok "Secret ${secret} presente"
 }
 
+ensure_storage_signing() {
+    local project="$1" number sa
+
+    number="$(gcloud projects describe "${project}" --format='value(projectNumber)')"
+    sa="${number}-compute@developer.gserviceaccount.com"
+
+    gcloud iam service-accounts add-iam-policy-binding "${sa}" \
+        --member="serviceAccount:${sa}" \
+        --role="roles/iam.serviceAccountTokenCreator" \
+        --project="${project}" --quiet >/dev/null
+    ok "Permissão de assinatura de URLs para ${sa}"
+}
+
 confirm_prod() {
     if [ "${ASSUME_YES}" = "true" ]; then
         return
