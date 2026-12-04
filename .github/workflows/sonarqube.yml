@@ -33,6 +33,15 @@ jobs:
       - name: Run tests and generate coverage
         run: ./gradlew clean test jacocoTestReport
 
+      - name: Upload test report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-report
+          path: build/reports/tests/test
+          if-no-files-found: ignore
+          retention-days: 7
+
       - name: SonarQube Scan
         uses: SonarSource/sonarqube-scan-action@v8
         with:
