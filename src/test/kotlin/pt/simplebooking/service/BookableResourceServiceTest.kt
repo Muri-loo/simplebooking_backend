@@ -1,13 +1,22 @@
 package pt.simplebooking.service
 
+import com.google.firebase.auth.FirebaseToken
 import io.mockk.every
+import io.mockk.just
 import io.mockk.mockk
+import io.mockk.runs
+import io.mockk.slot
 import io.mockk.verify
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
+import pt.simplebooking.error.BusinessAccessDeniedException
 import pt.simplebooking.error.BusinessResourceNotFoundException
 import pt.simplebooking.error.InvalidRequestException
 import pt.simplebooking.models.bo.BookableResource
+import pt.simplebooking.models.bo.BookableResourceEditableField
+import pt.simplebooking.models.bo.TimeSlot
+import pt.simplebooking.models.bo.WeeklySchedule
+import pt.simplebooking.models.dto.request.EditBookableResourceRequest
 import pt.simplebooking.models.dto.response.BookableResourceResponse
 import pt.simplebooking.repository.BookableResourceRepository
 import kotlin.test.assertEquals
@@ -18,12 +27,111 @@ class BookableResourceServiceTest {
     private lateinit var service: BookableResourceService
 
     private val mockBookableResourceRepository = mockk<BookableResourceRepository>()
+    private val mockFirebaseTokenService = mockk<FirebaseTokenService>(relaxed = true)
+    private val decodedToken = mockk<FirebaseToken>()
     private val storageUrlService = mockk<StorageUrlService>()
 
     @BeforeEach
     fun setup() {
-        service = BookableResourceService(mockBookableResourceRepository, storageUrlService)
         every { storageUrlService.resolve(PHOTO_URL) } returns RESOLVED_PHOTO_URL
+        service = BookableResourceService(
+            mockBookableResourceRepository,
+            mockFirebaseTokenService,
+            storageUrlService
+        )
+    }
+
+    @Test
+    fun shouldUpdateOnlyProvidedResourceFields() {
+        val originalSchedule = WeeklySchedule(
+            monday = listOf(TimeSlot(start = "09:00", end = "17:00"))
+        )
+        val updatedSchedule = WeeklySchedule(
+            monday = listOf(TimeSlot(start = "10:00", end = "18:00"))
+        )
+        val savedResource = slot<BookableResource>()
+
+        every {
+            mockBookableResourceRepository.findById(RESOURCE_ID)
+        } returns BookableResource(
+            id = RESOURCE_ID,
+            businessId = BUSINESS_ID,
+            name = RESOURCE_NAME,
+            photoUrl = PHOTO_URL,
+            schedule = originalSchedule
+        )
+        every {
+            mockBookableResourceRepository.save(capture(savedResource), any())
+        } just runs
+
+        service.editBookableResource(
+            resourceId = RESOURCE_ID,
+            decodedToken = decodedToken,
+            request = EditBookableResourceRequest(
+                resourceId = RESOURCE_ID,
+                name = "Updated name",
+                schedule = updatedSchedule
+            )
+        )
+
+        assertEquals("Updated name", savedResource.captured.name)
+        assertEquals(PHOTO_URL, savedResource.captured.photoUrl)
+        assertEquals(updatedSchedule, savedResource.captured.schedule)
+        verify(exactly = 1) {
+            mockFirebaseTokenService.verifyAdminRole(decodedToken)
+        }
+        verify(exactly = 1) {
+            mockFirebaseTokenService.verifyBusinessOwnership(decodedToken, BUSINESS_ID)
+        }
+        verify(exactly = 1) {
+            mockBookableResourceRepository.save(
+                any(),
+                setOf(
+                    BookableResourceEditableField.NAME,
+                    BookableResourceEditableField.SCHEDULE
+                )
+            )
+        }
+    }
+
+    @Test
+    fun shouldRejectEditWhenAdminRoleIsMissing() {
+        every {
+            mockFirebaseTokenService.verifyAdminRole(decodedToken)
+        } throws BusinessAccessDeniedException("User does not have admin privileges")
+
+        assertFailsWith<BusinessAccessDeniedException> {
+            service.editBookableResource(
+                resourceId = RESOURCE_ID,
+                decodedToken = decodedToken,
+                request = EditBookableResourceRequest(
+                    resourceId = RESOURCE_ID,
+                    name = "Updated name"
+                )
+            )
+        }
+
+        verify(exactly = 0) {
+            mockBookableResourceRepository.findById(any())
+        }
+        verify(exactly = 0) {
+            mockBookableResourceRepository.save(any())
+        }
+    }
+
+    @Test
+    fun shouldRejectEditWhenNoFieldsAreProvided() {
+        assertFailsWith<InvalidRequestException> {
+            service.editBookableResource(
+                resourceId = RESOURCE_ID,
+                decodedToken = decodedToken,
+                request = EditBookableResourceRequest(resourceId = RESOURCE_ID)
+            )
+        }
+
+        verify(exactly = 0) {
+            mockFirebaseTokenService.verifyAdminRole(any())
+        }
     }
 
     @Test
@@ -139,6 +247,67 @@ class BookableResourceServiceTest {
         // Act & Assert
         assertFailsWith<BusinessResourceNotFoundException> {
             service.getBookableResourcesByBusinessId(BUSINESS_ID)
+        }
+    }
+
+    @Test
+    fun shouldRejectScheduleSlotWithMissingTimes() {
+        assertFailsWith<InvalidRequestException> {
+            service.editBookableResource(
+                resourceId = RESOURCE_ID,
+                decodedToken = decodedToken,
+                request = EditBookableResourceRequest(
+                    resourceId = RESOURCE_ID,
+                    schedule = WeeklySchedule(monday = listOf(TimeSlot()))
+                )
+            )
+        }
+
+        verify(exactly = 0) {
+            mockBookableResourceRepository.findById(any())
+        }
+        verify(exactly = 0) {
+            mockBookableResourceRepository.save(any(), any())
+        }
+    }
+
+    @Test
+    fun shouldRejectScheduleSlotWithInvalidTime() {
+        assertFailsWith<InvalidRequestException> {
+            service.editBookableResource(
+                resourceId = RESOURCE_ID,
+                decodedToken = decodedToken,
+                request = EditBookableResourceRequest(
+                    resourceId = RESOURCE_ID,
+                    schedule = WeeklySchedule(
+                        monday = listOf(TimeSlot(start = "not-a-time", end = "17:00"))
+                    )
+                )
+            )
+        }
+
+        verify(exactly = 0) {
+            mockBookableResourceRepository.findById(any())
+        }
+    }
+
+    @Test
+    fun shouldRejectScheduleSlotThatEndsBeforeItStarts() {
+        assertFailsWith<InvalidRequestException> {
+            service.editBookableResource(
+                resourceId = RESOURCE_ID,
+                decodedToken = decodedToken,
+                request = EditBookableResourceRequest(
+                    resourceId = RESOURCE_ID,
+                    schedule = WeeklySchedule(
+                        monday = listOf(TimeSlot(start = "17:00", end = "09:00"))
+                    )
+                )
+            )
+        }
+
+        verify(exactly = 0) {
+            mockBookableResourceRepository.findById(any())
         }
     }
 

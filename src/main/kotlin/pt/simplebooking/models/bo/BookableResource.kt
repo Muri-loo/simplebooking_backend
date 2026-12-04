@@ -15,3 +15,9 @@ data class BookableResource(
     val deletedAt: Instant? = null,
     val schedule: WeeklySchedule = WeeklySchedule()
 )
+
+enum class BookableResourceEditableField {
+    NAME,
+    PHOTO_URL,
+    SCHEDULE
+}
