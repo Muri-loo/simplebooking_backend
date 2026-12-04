@@ -12,12 +12,14 @@ import pt.simplebooking.mapper.dto.CalendarExceptionResponseMapper
 import pt.simplebooking.models.bo.AvailabilityException
 import pt.simplebooking.models.bo.BookableResource
 import pt.simplebooking.models.bo.Booking
+import pt.simplebooking.models.bo.ServiceItem
 import pt.simplebooking.models.dto.response.CalendarBookingResponse
 import pt.simplebooking.models.dto.response.CalendarExceptionResponse
 import pt.simplebooking.models.dto.response.CalendarSlotsResponse
 import pt.simplebooking.repository.AvailabilityExceptionRepository
 import pt.simplebooking.repository.BookableResourceRepository
 import pt.simplebooking.repository.BookingRepository
+import pt.simplebooking.repository.ServiceCatalogRepository
 import java.time.Instant
 import java.time.LocalDate
 
@@ -26,11 +28,13 @@ class CalendarServiceTest {
     private val resourceRepository = mockk<BookableResourceRepository>()
     private val bookingRepository = mockk<BookingRepository>()
     private val exceptionRepository = mockk<AvailabilityExceptionRepository>()
+    private val serviceCatalogRepository = mockk<ServiceCatalogRepository>()
     private val decodedToken = mockk<FirebaseToken>()
     private val calendarService = CalendarService(
         firebaseTokenService = firebaseTokenService,
         bookableResourceRepository = resourceRepository,
         bookingRepository = bookingRepository,
+        serviceCatalogRepository = serviceCatalogRepository,
         availabilityExceptionRepository = exceptionRepository,
         calendarBookingResponseMapper =
             Mappers.getMapper(CalendarBookingResponseMapper::class.java),
@@ -47,11 +51,16 @@ class CalendarServiceTest {
         val dayEnd = Instant.parse("2026-12-05T00:00:00Z")
         val resource = BookableResource(id = RESOURCE_ID, name = "Murilo Oliveira")
         every { resourceRepository.findByBusinessId(BUSINESS_ID) } returns listOf(resource)
+        every { serviceCatalogRepository.findByBusinessId(BUSINESS_ID) } returns listOf(
+            ServiceItem(id = SERVICE_ID, name = "Prestação Serviço B", color = SERVICE_COLOR)
+        )
         every {
             bookingRepository.findOverlappingBookings(RESOURCE_ID, dayStart, dayEnd)
         } returns listOf(
             Booking(
                 id = BOOKING_ID,
+                serviceId = SERVICE_ID,
+                recurringSeriesId = RECURRING_SERIES_ID,
                 customerName = "Murilo",
                 customerEmail = "murilo@example.com",
                 customerPhone = "919260780",
@@ -95,7 +104,9 @@ class CalendarServiceTest {
                         customerEmail = "murilo@example.com",
                         listPrice = 12,
                         discount = 0,
-                        durationMinutes = 45
+                        durationMinutes = 45,
+                        serviceColor = SERVICE_COLOR,
+                        recurringSeriesId = RECURRING_SERIES_ID
                     )
                 ),
                 exceptions = listOf(
@@ -122,5 +133,8 @@ class CalendarServiceTest {
         const val RESOURCE_ID = "resource-1"
         const val BOOKING_ID = "booking-1"
         const val EXCEPTION_ID = "exception-1"
+        const val SERVICE_ID = "service-1"
+        const val SERVICE_COLOR = "#ff0000"
+        const val RECURRING_SERIES_ID = "series-1"
     }
 }

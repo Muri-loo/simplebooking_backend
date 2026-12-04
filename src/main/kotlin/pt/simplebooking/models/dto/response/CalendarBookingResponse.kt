@@ -14,5 +14,7 @@ data class CalendarBookingResponse(
     val customerEmail: String?,
     val listPrice: Number?,
     val discount: Number?,
-    val durationMinutes: Int
+    val durationMinutes: Int,
+    val serviceColor: String?,
+    val recurringSeriesId: String?
 )

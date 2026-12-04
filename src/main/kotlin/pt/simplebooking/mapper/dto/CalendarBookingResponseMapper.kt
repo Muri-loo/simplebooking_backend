@@ -24,5 +24,10 @@ interface CalendarBookingResponseMapper {
         target = "endAt",
         expression = "java(Objects.requireNonNull(booking.getEndAt(), \"Booking end time is missing\"))"
     )
-    fun toDTO(booking: Booking, resource: BookableResource): CalendarBookingResponse
+    @Mapping(target = "serviceColor", source = "serviceColor")
+    fun toDTO(
+        booking: Booking,
+        resource: BookableResource,
+        serviceColor: String?
+    ): CalendarBookingResponse
 }

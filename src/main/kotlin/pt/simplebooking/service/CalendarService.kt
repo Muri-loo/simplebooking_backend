@@ -10,6 +10,7 @@ import pt.simplebooking.models.dto.response.CalendarSlotsResponse
 import pt.simplebooking.repository.AvailabilityExceptionRepository
 import pt.simplebooking.repository.BookableResourceRepository
 import pt.simplebooking.repository.BookingRepository
+import pt.simplebooking.repository.ServiceCatalogRepository
 import java.time.LocalDate
 import java.time.ZoneId
 
@@ -18,6 +19,7 @@ class CalendarService(
     private val firebaseTokenService: FirebaseTokenService,
     private val bookableResourceRepository: BookableResourceRepository,
     private val bookingRepository: BookingRepository,
+    private val serviceCatalogRepository: ServiceCatalogRepository,
     private val availabilityExceptionRepository: AvailabilityExceptionRepository,
     private val calendarBookingResponseMapper: CalendarBookingResponseMapper,
     private val calendarExceptionResponseMapper: CalendarExceptionResponseMapper,
@@ -40,6 +42,9 @@ class CalendarService(
         val dayEnd = date.plusDays(1).atStartOfDay(zoneId).toInstant()
         val resources = bookableResourceRepository.findByBusinessId(businessId)
             .filter { it.deletedAt == null }
+        val servicesById = serviceCatalogRepository.findByBusinessId(businessId)
+            .orEmpty()
+            .associateBy { it.id }
 
         val bookings = resources.flatMap { resource ->
             val resourceId = requireNotNull(resource.id) {
@@ -49,7 +54,10 @@ class CalendarService(
                 resourceId = resourceId,
                 startAt = dayStart,
                 endAt = dayEnd
-            ).map { booking -> calendarBookingResponseMapper.toDTO(booking, resource) }
+            ).map { booking ->
+                val serviceColor = booking.serviceId?.let { servicesById[it]?.color }
+                calendarBookingResponseMapper.toDTO(booking, resource, serviceColor)
+            }
         }
         val exceptions = resources.flatMap { resource ->
             val resourceId = requireNotNull(resource.id) {
