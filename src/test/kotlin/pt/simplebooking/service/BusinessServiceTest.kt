@@ -40,7 +40,8 @@ class BusinessServiceTest {
             address = "Rua Principal",
             locality = "Lisboa",
             floor = "1",
-            closedDays = listOf(0, 6)
+            closedDays = listOf(0, 6),
+            isPremium = true
         )
         every { businessClosureRepository.findByBusinessId(BUSINESS_ID) } returns listOf(
             BusinessClosure(
@@ -62,6 +63,7 @@ class BusinessServiceTest {
         assertEquals("Rua Principal", response.address)
         assertEquals("Lisboa", response.locality)
         assertEquals("1", response.floor)
+        assertEquals(true, response.isPremium)
         assertEquals(listOf(0, 6), response.weeklyClosedDays)
         assertEquals(1, response.businessClosures.size)
         assertEquals("closure-1", response.businessClosures[0].id)
