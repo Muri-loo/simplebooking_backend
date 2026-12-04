@@ -31,7 +31,7 @@ jobs:
         run: chmod +x gradlew
 
       - name: Run tests and generate coverage
-        run: ./gradlew clean test jacocoTestReport
+        run: ./gradlew clean assemble test jacocoTestReport
 
       - name: Upload test report
         if: always()
