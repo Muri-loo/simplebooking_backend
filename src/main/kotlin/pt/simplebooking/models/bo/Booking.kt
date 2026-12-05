@@ -6,6 +6,7 @@ data class Booking(
     val id: String? = null,
     val businessId: String? = null,
     val resourceId: String? = null,
+    val resourceEmail: String? = null,
     val serviceId: String? = null,
     val recurringSeriesId: String? = null,
     val serviceName: String? = null,
