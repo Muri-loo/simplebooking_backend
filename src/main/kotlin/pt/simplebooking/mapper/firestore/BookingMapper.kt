@@ -12,6 +12,7 @@ object BookingMapper {
         id = id,
         businessId = map.string(Firestore.Fields.Booking.BUSINESS_ID),
         resourceId = map.string(Firestore.Fields.Booking.RESOURCE_ID),
+        resourceEmail = map.string(Firestore.Fields.Booking.RESOURCE_EMAIL),
         serviceId = map.string(Firestore.Fields.Booking.SERVICE_ID),
         recurringSeriesId = map.string(Firestore.Fields.Booking.RECURRING_SERIES_ID),
         serviceName = map.string(Firestore.Fields.Booking.SERVICE_NAME),
@@ -33,6 +34,7 @@ object BookingMapper {
     fun toMap(booking: Booking): Map<String, Any> = buildMap {
         putIfPresent(Firestore.Fields.Booking.BUSINESS_ID, booking.businessId)
         putIfPresent(Firestore.Fields.Booking.RESOURCE_ID, booking.resourceId)
+        putIfPresent(Firestore.Fields.Booking.RESOURCE_EMAIL, booking.resourceEmail)
         putIfPresent(Firestore.Fields.Booking.SERVICE_ID, booking.serviceId)
         putIfPresent(Firestore.Fields.Booking.RECURRING_SERIES_ID, booking.recurringSeriesId)
         putIfPresent(Firestore.Fields.Booking.SERVICE_NAME, booking.serviceName)

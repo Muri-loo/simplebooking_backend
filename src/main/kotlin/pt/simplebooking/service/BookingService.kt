@@ -241,6 +241,7 @@ class BookingService(
             Booking(
                 businessId = slot.businessId,
                 resourceId = slot.resourceId,
+                resourceEmail = slot.resource.emailResource,
                 serviceId = slot.serviceId,
                 serviceName = slot.service.name,
                 customerName = customerName,

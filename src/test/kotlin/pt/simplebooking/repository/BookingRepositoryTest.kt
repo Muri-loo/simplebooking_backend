@@ -95,6 +95,7 @@ class BookingRepositoryTest {
         assertIs<CreateBookingResult.Created>(result)
         assertEquals(BOOKING_ID, result.bookingId)
         assertEquals(RESOURCE_ID, storedBooking.captured[RESOURCE_ID_FIELD])
+        assertEquals(RESOURCE_EMAIL, storedBooking.captured[RESOURCE_EMAIL_FIELD])
 
         verifyOrder {
             bookingLockRepository.readResourceLock(transaction, RESOURCE_ID)
@@ -187,6 +188,7 @@ class BookingRepositoryTest {
     private fun booking() = Booking(
         businessId = BUSINESS_ID,
         resourceId = RESOURCE_ID,
+        resourceEmail = RESOURCE_EMAIL,
         serviceId = "service-1",
         startAt = START_AT,
         durationMinutes = 30
@@ -195,9 +197,11 @@ class BookingRepositoryTest {
     private companion object {
         const val BUSINESS_ID = "business-1"
         const val RESOURCE_ID = "resource-1"
+        const val RESOURCE_EMAIL = "professional@example.com"
         const val BOOKING_ID = "booking-1"
         const val CONFLICTING_BOOKING_ID = "booking-0"
         const val RESOURCE_ID_FIELD = FirestoreConstants.Fields.Booking.RESOURCE_ID
+        const val RESOURCE_EMAIL_FIELD = FirestoreConstants.Fields.Booking.RESOURCE_EMAIL
 
         val START_AT: Instant = Instant.parse("2027-01-01T10:00:00Z")
     }
