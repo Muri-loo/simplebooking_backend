@@ -23,7 +23,7 @@ class RedisConfig {
         RedisCacheManager.builder(connectionFactory)
             .cacheDefaults(
                 RedisCacheConfiguration.defaultCacheConfig()
-                    .entryTtl(Duration.ofHours(1))
+                    .entryTtl(Duration.ofHours(CACHE_TTL_HOURS))
                     .serializeValuesWith(
                         SerializationPair.fromSerializer(
                             GenericJacksonJsonRedisSerializer.create { serializer ->
@@ -46,10 +46,16 @@ class RedisConfig {
         try {
             connectionFactory.connection.use { connection ->
                 val response = connection.ping()
-                logger.info("Redis connection successful: {}", response)
+                logger.info(REDIS_CONNECTION_SUCCESSFUL_LOG, response)
             }
         } catch (exception: DataAccessException) {
-            logger.error("Redis connection failed: {}", exception.message, exception)
+            logger.error(REDIS_CONNECTION_FAILED_LOG, exception.message, exception)
         }
+    }
+
+    private companion object {
+        const val CACHE_TTL_HOURS = 1L
+        const val REDIS_CONNECTION_SUCCESSFUL_LOG = "Redis connection successful: {}"
+        const val REDIS_CONNECTION_FAILED_LOG = "Redis connection failed: {}"
     }
 }
