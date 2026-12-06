@@ -2,6 +2,8 @@ package pt.simplebooking.repository
 
 import com.google.cloud.firestore.FieldValue
 import com.google.cloud.firestore.Firestore
+import org.springframework.cache.annotation.CacheEvict
+import org.springframework.cache.annotation.Cacheable
 import org.springframework.stereotype.Repository
 import pt.simplebooking.config.Firestore as FirestoreConstants
 import pt.simplebooking.mapper.firestore.ServiceItemMapper
@@ -16,6 +18,7 @@ class ServiceCatalogRepository(
         firestore.collection(FirestoreConstants.Collections.SERVICE_CATALOGS)
     }
 
+    @Cacheable(value = ["service-catalog-by-business"], key = "#businessId")
     fun findByBusinessId(businessId: String): List<ServiceItem>? {
         val document = collection
             .document(businessId)
@@ -32,6 +35,7 @@ class ServiceCatalogRepository(
             ?: emptyList()
     }
 
+    @CacheEvict(value = ["service-catalog-by-business"], key = "#businessId")
     fun removeService(businessId: String, serviceId: String): RemoveServiceResult {
         val catalogReference = collection
             .document(businessId)
