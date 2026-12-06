@@ -14,7 +14,7 @@ import com.google.cloud.storage.StorageOptions
 
 @Configuration
 class FirebaseConfig(
-    @Value("\${app.firebase.project-id}")
+    @Value($$"${app.firebase.project-id}")
     private val projectId: String
 ) {
 
