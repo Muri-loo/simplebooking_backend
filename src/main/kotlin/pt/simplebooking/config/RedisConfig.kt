@@ -54,7 +54,7 @@ class RedisConfig {
     }
 
     private companion object {
-        const val CACHE_TTL_HOURS = 1L
+        const val CACHE_TTL_HOURS = 24L
         const val REDIS_CONNECTION_SUCCESSFUL_LOG = "Redis connection successful: {}"
         const val REDIS_CONNECTION_FAILED_LOG = "Redis connection failed: {}"
     }
