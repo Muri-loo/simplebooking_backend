@@ -9,10 +9,12 @@ import com.google.cloud.firestore.Firestore
 import org.springframework.beans.factory.annotation.Value
 import org.springframework.context.annotation.Bean
 import org.springframework.context.annotation.Configuration
+import com.google.cloud.storage.Storage
+import com.google.cloud.storage.StorageOptions
 
 @Configuration
 class FirebaseConfig(
-    @Value("\${app.firebase.project-id}")
+    @Value($$"${app.firebase.project-id}")
     private val projectId: String
 ) {
 
@@ -49,13 +51,21 @@ class FirebaseConfig(
         return FirestoreClient.getFirestore(firebaseApp)
     }
 
+    @Bean
+    fun googleCloudStorage(): Storage {
+        return StorageOptions.getDefaultInstance().service
+    }
+
     companion object {
-        private const val PRODUCTION_PROJECT_ID = "barbershopbooking-ff17d"
-        private const val TEST_PROJECT_ID = "simplebooking-ts"
+        private const val PRODUCTION_PROJECT_ID = "simplebooking-prod"
+
+        private val TEST_PROJECT_IDS = setOf(
+            "simplebooking-ts-db563",
+        )
 
         fun environmentLabel(projectId: String): String = when (projectId) {
             PRODUCTION_PROJECT_ID -> "PRODUCTION"
-            TEST_PROJECT_ID -> "TEST"
+            in TEST_PROJECT_IDS -> "TEST"
             else -> "UNKNOWN"
         }
     }

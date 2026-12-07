@@ -26,6 +26,15 @@
       ]
     },
     {
+      "collectionGroup": "availability_exceptions",
+      "queryScope": "COLLECTION",
+      "fields": [
+        { "fieldPath": "resourceId", "order": "ASCENDING" },
+        { "fieldPath": "endAt", "order": "ASCENDING" },
+        { "fieldPath": "startAt", "order": "ASCENDING" }
+      ]
+    },
+    {
       "collectionGroup": "bookable_resources",
       "queryScope": "COLLECTION",
       "fields": [

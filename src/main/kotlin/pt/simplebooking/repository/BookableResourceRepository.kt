@@ -1,10 +1,12 @@
 package pt.simplebooking.repository
 
+import com.google.cloud.firestore.FieldValue
 import com.google.cloud.firestore.Firestore
 import org.springframework.stereotype.Repository
 import pt.simplebooking.config.Firestore as FirestoreConstants
 import pt.simplebooking.mapper.firestore.BookableResourceMapper
 import pt.simplebooking.models.bo.BookableResource
+import pt.simplebooking.models.bo.BookableResourceEditableField
 
 @Repository
 class BookableResourceRepository(
@@ -30,6 +32,22 @@ class BookableResourceRepository(
         )
     }
 
+    fun findById(resourceId: String): BookableResource? {
+        val document = collection
+            .document(resourceId)
+            .get()
+            .get()
+
+        if (!document.exists()) {
+            return null
+        }
+
+        return BookableResourceMapper.fromMap(
+            id = document.id,
+            map = document.data.orEmpty()
+        )
+    }
+
     fun findByBusinessId(businessId: String): List<BookableResource> {
         val query = collection
             .whereEqualTo(FirestoreConstants.Fields.BookableResource.BUSINESS_ID, businessId)
@@ -43,6 +61,24 @@ class BookableResourceRepository(
                     map = document.data
                 )
             }
+    }
+
+    fun save(
+        resource: BookableResource,
+        fields: Set<BookableResourceEditableField> =
+            BookableResourceEditableField.entries.toSet()
+    ) {
+        val resourceId = requireNotNull(resource.id) {
+            "Resource ID is required to save a bookable resource"
+        }
+
+        val updates = BookableResourceMapper.editableFields(resource, fields) +
+            (FirestoreConstants.Fields.BookableResource.UPDATED_AT to
+                FieldValue.serverTimestamp())
+
+        collection.document(resourceId)
+            .update(updates)
+            .get()
     }
 
 }

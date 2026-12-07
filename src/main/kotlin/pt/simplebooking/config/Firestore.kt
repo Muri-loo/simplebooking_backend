@@ -1,7 +1,20 @@
 
 package pt.simplebooking.config
 
+import java.time.Duration
+
 object Firestore {
+
+    object Limits {
+        /**
+         * Longest booking the system accepts. Used to bound collision queries:
+         * a booking can only collide with the requested slot if it is still
+         * running when that slot starts, so it must have begun within one
+         * maximum duration before it.
+         */
+        val MAX_BOOKING_DURATION: Duration = Duration.ofHours(4)
+        const val CALENDAR_SLOT_MINUTES = 15
+    }
 
     object Collections {
         const val AVAILABILITY_EXCEPTIONS = "availability_exceptions"
@@ -102,6 +115,7 @@ object Firestore {
             const val LOCALITY = "locality"
             const val FLOOR = "floor"
             const val CLOSED_DAYS = "closedDays"
+            const val IS_PREMIUM = "isPremium"
             const val DELETED_AT = "deletedAt"
             const val UPDATED_AT = "updatedAt"
         }

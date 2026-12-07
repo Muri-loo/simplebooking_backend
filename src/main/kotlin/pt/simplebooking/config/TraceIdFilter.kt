@@ -14,6 +14,8 @@ class TraceIdFilter(
     private val traceProjectId: String
 ) : OncePerRequestFilter() {
 
+    private val accessLogger = AppLogger.getLogger(TraceIdFilter::class.java)
+
     override fun doFilterInternal(
         request: HttpServletRequest,
         response: HttpServletResponse,
@@ -27,9 +29,18 @@ class TraceIdFilter(
             response.setHeader(TRACE_HEADER, context.traceId)
         }
 
+        val startedAt = System.nanoTime()
+
         try {
             filterChain.doFilter(request, response)
         } finally {
+            accessLogger.info(
+                "HTTP {} {} -> {} in {} ms",
+                request.method,
+                request.requestURI,
+                response.status,
+                (System.nanoTime() - startedAt) / NANOS_PER_MILLISECOND
+            )
             MDC.remove(TRACE_MDC_KEY)
             MDC.remove(SPAN_MDC_KEY)
         }
@@ -84,5 +95,6 @@ class TraceIdFilter(
         private const val TRACEPARENT_MIN_PARTS = 4
         private const val SPAN_ID_LENGTH = 16
         private const val SPAN_ID_RADIX = 16
+        private const val NANOS_PER_MILLISECOND = 1_000_000
     }
 }

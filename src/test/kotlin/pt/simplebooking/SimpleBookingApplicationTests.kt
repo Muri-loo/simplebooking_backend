@@ -1,6 +1,7 @@
 package pt.simplebooking
 
 import com.google.cloud.firestore.Firestore
+import com.google.cloud.storage.Storage
 import com.google.firebase.FirebaseApp
 import com.google.firebase.auth.FirebaseAuth
 import org.hamcrest.Matchers.containsString
@@ -30,8 +31,11 @@ import pt.simplebooking.config.TraceIdFilter
 @SpringBootTest(
     properties = [
         "app.cors.allowed-origins=http://localhost:5173",
-        "app.firebase.project-id=simplebooking-ts",
-        "app.logging.trace-project-id=test-project"
+        "app.firebase.project-id=simplebooking-ts-db563",
+        "app.logging.trace-project-id=test-project",
+        "app.turnstile.secret-key=test-secret",
+        "firebase.storage-bucket=test-bucket",
+        "SWAGGER_ENABLED=true"
     ]
 )
 @AutoConfigureMockMvc
@@ -50,9 +54,17 @@ class SimpleBookingApplicationTests {
     @MockitoBean
     private lateinit var firestore: Firestore
 
+    @MockitoBean
+    private lateinit var storage: Storage
+
     @Test
     fun contextLoads() {
         assertTrue(true)
+    }
+
+    @Test
+    fun shouldExposeOpenApiDocsWhenSwaggerIsEnabled() {
+        mockMvc.perform(get("/v3/api-docs")).andExpect(status().isOk)
     }
 
     @Test

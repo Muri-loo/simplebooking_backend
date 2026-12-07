@@ -79,6 +79,14 @@ class GlobalExceptionHandlerTest {
     }
 
     @Test
+    fun shouldMapExternalServiceFailureToBadGateway() {
+        mockMvc.perform(get("/external-service-failure"))
+            .andExpect(status().isBadGateway())
+            .andExpect(jsonPath("$.status").value(HttpStatus.BAD_GATEWAY.value()))
+            .andExpect(jsonPath("$.message").value("An unexpected error occurred"))
+    }
+
+    @Test
     fun shouldMapInvalidRequestToBadRequest() {
         mockMvc.perform(get("/domain-bad-request"))
             .andExpect(status().isBadRequest())
@@ -133,6 +141,11 @@ class ThrowingController {
     @GetMapping("/domain-bad-request")
     fun domainBadRequest(): String {
         throw InvalidRequestException("Invalid request")
+    }
+
+    @GetMapping("/external-service-failure")
+    fun externalServiceFailure(): String {
+        throw ExternalServiceFailureException("Turnstile verification is unavailable")
     }
 
     @GetMapping("/wrapped-domain-not-found")
