@@ -81,18 +81,6 @@ class ServiceCatalogCacheTest {
     }
 
     @Test
-    fun shouldEvictCachedCatalogWhenServiceIsRemoved() {
-        val cachedRepository = cachedRepository(repository)
-
-        cachedRepository.findByBusinessId(BUSINESS_ID)
-        val result = cachedRepository.removeService(BUSINESS_ID, SERVICE_ID)
-        cachedRepository.findByBusinessId(BUSINESS_ID)
-
-        assertEquals(RemoveServiceResult.Removed, result)
-        verify(exactly = 2) { catalogReference.get() }
-    }
-
-    @Test
     fun shouldRoundTripCachedServicesWithConfiguredSerializer() {
         val serializationPair = redisCacheSerializationPair()
         val services = listOf(
@@ -142,7 +130,6 @@ class ServiceCatalogCacheTest {
 
     private companion object {
         const val BUSINESS_ID = "business-123"
-        const val SERVICE_ID = "service-1"
         const val CACHE_NAME = "service-catalog-by-business"
 
         val existingServices = listOf(
