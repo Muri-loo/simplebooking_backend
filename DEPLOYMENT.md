@@ -20,6 +20,10 @@ Both scripts build for `linux/amd64` and run `detekt`, tests, and `bootJar` as p
 build. Pass `--skip-tests` to skip detekt and tests. The image is tagged with the current UTC time
 and Git commit.
 
+`scripts/deploy-prod.sh` also installs the `functions/` dependencies and deploys the `backend`
+Firebase Functions codebase to `simplebooking-prod` after the Cloud Run deploy. Pass
+`--skip-functions` to deploy only the backend.
+
 Docker must be installed. The scripts use the current user's Docker access when available, or
 `sudo docker` otherwise. They authenticate to Artifact Registry using the active `gcloud` account.
 The existing Artifact Registry repository (`simplebooking`) and `TURNSTILE_SECRET_KEY` secret
@@ -48,7 +52,8 @@ npm run build
 
 `firebase.json` runs the build automatically before a deploy. The functions use their own
 `backend` codebase so deploying them does not touch the HTTP handlers still deployed from the
-React app. Deploy from the repository root:
+React app. `scripts/deploy-prod.sh` already deploys the production functions; to deploy them
+manually from the repository root:
 
 ```bash
 firebase deploy --only functions:backend --project simplebooking-ts-db563
