@@ -183,7 +183,9 @@ export const sendBookingReminders = onSchedule(
                 totals.failed++;
                 logger.error("Failed to send WhatsApp reminder.", {
                     bookingId: booking.id,
-                    error,
+                    error: error instanceof Error
+                        ? {message: error.message, stack: error.stack}
+                        : error,
                 });
             }
         }
