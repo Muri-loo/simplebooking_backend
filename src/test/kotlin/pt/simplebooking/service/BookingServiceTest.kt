@@ -276,6 +276,7 @@ class BookingServiceTest {
         assertEquals(0, created.captured.discount)
         assertEquals(null, created.captured.deletedAt)
         assertEquals(BookingOrigin.ADMIN, created.captured.origin)
+        assertEquals(RESOURCE_EMAIL, created.captured.resourceEmail)
     }
 
     @Test
@@ -501,6 +502,7 @@ class BookingServiceTest {
         assertEquals("+351900000000", created.captured.customerPhone)
         assertEquals(FUTURE_START, created.captured.startAt)
         assertEquals(30, created.captured.durationMinutes)
+        assertEquals(RESOURCE_EMAIL, created.captured.resourceEmail)
     }
 
     @Test
@@ -638,6 +640,7 @@ class BookingServiceTest {
             BookableResource(
                 id = RESOURCE_ID,
                 businessId = BUSINESS_ID,
+                emailResource = RESOURCE_EMAIL,
                 active = true,
                 schedule = schedule
             )
@@ -709,6 +712,7 @@ class BookingServiceTest {
     ) = BookableResource(
         id = RESOURCE_ID,
         businessId = businessId,
+        emailResource = RESOURCE_EMAIL,
         active = active,
         deletedAt = deletedAt
     )
@@ -739,6 +743,7 @@ class BookingServiceTest {
     private companion object {
         const val BUSINESS_ID = "business-1"
         const val RESOURCE_ID = "resource-1"
+        const val RESOURCE_EMAIL = "professional@example.com"
         const val SERVICE_ID = "service-1"
         const val BOOKING_ID = "booking-1"
         const val TURNSTILE_TOKEN = "turnstile-token"
