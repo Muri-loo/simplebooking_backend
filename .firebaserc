@@ -1,0 +1,6 @@
+{
+  "projects": {
+    "default": "simplebooking-prod",
+    "ts": "simplebooking-ts-db563"
+  }
+}
