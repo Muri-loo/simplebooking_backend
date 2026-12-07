@@ -5,7 +5,6 @@ export type CommunicationMethod = "sms" | "whatsapp";
 export type Booking = {
     id: string;
     startAt: Date;
-    endAt: Date;
     businessId?: string;
     resourceId?: string;
     customerName?: string;
