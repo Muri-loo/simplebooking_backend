@@ -43,3 +43,6 @@ out/
 .env
 .env.local
 !.env.example
+
+### Firebase CLI ###
+firebase-debug.log*

@@ -26,9 +26,11 @@ Firebase Functions codebase to `simplebooking-prod` after the Cloud Run deploy. 
 
 Docker must be installed. The scripts use the current user's Docker access when available, or
 `sudo docker` otherwise. They authenticate to Artifact Registry using the active `gcloud` account.
-The existing Artifact Registry repository (`simplebooking`) and `TURNSTILE_SECRET_KEY` secret
-must be present in each project. The Cloud Run service account needs
-`roles/secretmanager.secretAccessor` on that secret.
+The existing Artifact Registry repository (`simplebooking`), the `TURNSTILE_SECRET_KEY` secret and
+the `REDIS_PASSWORD` secret must be present in each project. Both scripts bind them to the service
+as `secretKeyRef:latest`. The Cloud Run service account needs `roles/secretmanager.secretAccessor`
+on those secrets. `REDIS_PASSWORD` is required: without it the Redis client authenticates with an
+empty password and every cache call fails with `WRONGPASS`.
 
 Both scripts set `FIREBASE_STORAGE_BUCKET` to `<project-id>.firebasestorage.app`. This is required
 for resolving `gs://` image paths into signed URLs. V4 URL signing uses the IAM `signBlob` API, so
