@@ -1,20 +1,21 @@
-import {getFirestore, Timestamp} from "firebase-admin/firestore";
+import {Timestamp} from "firebase-admin/firestore";
 
-import {COLLECTIONS} from "../constants";
-import type {Booking} from "../utils/Types";
+import {db} from "../config/firebase.js";
+import {BOOKING_FIELDS, COLLECTIONS} from "../constants.js";
+import type {Booking} from "../utils/Types.js";
 
 async function findBookingByTimeInterval(startTime: Date, endTime: Date): Promise<Booking[]> {
-    const snapshot = await getFirestore()
+    const snapshot = await db
         .collection(COLLECTIONS.bookings)
-        .where("startAt", "<", endTime)
-        .where("endAt", ">", startTime)
+        .where(BOOKING_FIELDS.startAt, "<", endTime)
+        .where(BOOKING_FIELDS.endAt, ">", startTime)
         .get();
 
     return snapshot.docs.map((doc) => ({
         id: doc.id,
         ...doc.data(),
-        startAt: (doc.data().startAt as Timestamp).toDate(),
-        endAt: (doc.data().endAt as Timestamp).toDate(),
+        startAt: (doc.data()[BOOKING_FIELDS.startAt] as Timestamp).toDate(),
+        endAt: (doc.data()[BOOKING_FIELDS.endAt] as Timestamp).toDate(),
     })) as Booking[];
 }
 
@@ -22,7 +23,7 @@ async function updateBooking(
     bookingId: string,
     data: Partial<Booking>,
 ): Promise<void> {
-    await getFirestore()
+    await db
         .collection(COLLECTIONS.bookings)
         .doc(bookingId)
         .update(data);
