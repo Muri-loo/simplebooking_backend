@@ -34,3 +34,32 @@ itself. IAM changes can take a minute to propagate after the first deploy.
 For production, optionally set `CORS_ALLOWED_ORIGINS` before running the script. If not set, the
 application defaults in `application.properties` are used. Swagger is explicitly disabled in
 production.
+
+## Cloud Functions (triggers and scheduled jobs)
+
+The `functions/` folder holds only the server-side Firebase triggers and scheduled jobs; the HTTP
+handlers stay in the React app. They are written in TypeScript and deployed with the Firebase CLI.
+
+```bash
+cd functions
+npm ci
+npm run build
+```
+
+`firebase.json` runs the build automatically before a deploy. The functions use their own
+`backend` codebase so deploying them does not touch the HTTP handlers still deployed from the
+React app. Deploy from the repository root:
+
+```bash
+firebase deploy --only functions:backend --project simplebooking-ts-db563
+firebase deploy --only functions:backend --project simplebooking-prod
+```
+
+Copy `functions/.env.example` to `functions/.env.<project-id>` for the non-secret params
+(`WHATSAPP_ORIGINATION_PHONE_NUMBER_ID` has no default and must be set). Set the secrets once per
+project with `firebase functions:secrets:set <NAME>`:
+
+- `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY` (SES booking emails)
+- `SNS_AWS_ACCESS_KEY_ID`, `SNS_AWS_SECRET_ACCESS_KEY` (SMS/WhatsApp reminders)
+- `REDIS_PASSWORD` (cache eviction)
+
