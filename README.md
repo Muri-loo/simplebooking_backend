@@ -7,6 +7,16 @@ For local setup, Firebase configuration, logging, and CORS details, see [HELP.md
 
 Deploy to Cloud Run using a Docker-built image: see [DEPLOYMENT.md](DEPLOYMENT.md).
 
+## Redis
+
+`GET /business/{slug}` responses are cached in Redis using Spring Cache, with explicit eviction on
+writes and a 24-hour TTL as a safety net. Redis defaults to a local server: `REDIS_HOST=localhost`,
+`REDIS_PORT=6379`, `REDIS_DATABASE=0`, no username/password, and TLS disabled. Override these in
+`.env` when needed (set `REDIS_CONNECTION_USES_SSL=true` for TLS); see [.env.example](.env.example).
+
+With a local Redis running (`docker run --rm -p 6379:6379 redis:7`), verify entries are stored
+locally with `redis-cli KEYS '*'`.
+
 ## How the Project Works
 
 The application follows a layered request flow:

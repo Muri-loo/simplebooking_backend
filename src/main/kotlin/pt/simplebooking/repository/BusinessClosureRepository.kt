@@ -1,7 +1,9 @@
 package pt.simplebooking.repository
 
 import com.google.cloud.firestore.Firestore
+import org.springframework.cache.annotation.Cacheable
 import org.springframework.stereotype.Repository
+import pt.simplebooking.config.CacheNames
 import pt.simplebooking.config.Firestore as FirestoreConstants
 import pt.simplebooking.mapper.firestore.BusinessClosureMapper
 import pt.simplebooking.models.bo.BusinessClosure
@@ -32,6 +34,7 @@ class BusinessClosureRepository(
             }
             .filter { it.covers(date) && it.deletedAt == null }
 
+    @Cacheable(value = [CacheNames.BUSINESS_CLOSURES_BY_BUSINESS], key = "#businessId")
     fun findByBusinessId(businessId: String): List<BusinessClosure> =
         collection
             .whereEqualTo(
