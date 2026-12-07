@@ -3,6 +3,7 @@ package pt.simplebooking.repository
 import com.google.cloud.firestore.Firestore
 import org.springframework.cache.annotation.Cacheable
 import org.springframework.stereotype.Repository
+import pt.simplebooking.config.CacheNames
 import pt.simplebooking.config.Firestore as FirestoreConstants
 import pt.simplebooking.mapper.firestore.BusinessShopMapper
 import pt.simplebooking.models.bo.BusinessShop
@@ -31,7 +32,7 @@ class BusinessRepository(
         )
     }
 
-    @Cacheable(value = ["business-by-slug"], key = "#slug")
+    @Cacheable(value = [CacheNames.BUSINESS_BY_SLUG], key = "#slug")
     fun findBySlug(slug: String): BusinessShop? {
         val document = collection
             .whereEqualTo(FirestoreConstants.Fields.BusinessShop.SLUG, slug)
