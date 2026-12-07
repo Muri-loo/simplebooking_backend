@@ -7,7 +7,9 @@ const redisPort = defineInt("REDIS_PORT", { default: 11561 });
 const redisUsername = defineString("REDIS_USERNAME", { default: "default" });
 const redisPassword = defineSecret("REDIS_PASSWORD");
 const redisDatabase = defineInt("REDIS_DATABASE", { default: 0 });
-const redisSslEnabled = defineString("REDIS_CONNECTION_USES_SSL", { default: "false" });
+// The configured host is remote, so TLS is required by default: the password
+// must never travel in clear text. Opt out only for a local Redis.
+const redisSslEnabled = defineString("REDIS_CONNECTION_USES_SSL", { default: "true" });
 
 export const redisSecrets = [redisPassword];
 
