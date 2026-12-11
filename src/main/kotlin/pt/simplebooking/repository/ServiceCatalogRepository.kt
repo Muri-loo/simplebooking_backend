@@ -46,7 +46,7 @@ class ServiceCatalogRepository(
         firestore.runTransaction<Unit> { transaction ->
             val catalog = transaction.get(catalogReference).get()
 
-            if (!catalog.exists()) {
+            if (catalog.exists().not()) {
                 transaction.set(
                     catalogReference,
                     mapOf(
