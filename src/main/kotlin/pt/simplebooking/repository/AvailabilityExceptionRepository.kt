@@ -16,6 +16,19 @@ class AvailabilityExceptionRepository(
         firestore.collection(FirestoreConstants.Collections.AVAILABILITY_EXCEPTIONS)
     }
 
+    fun findByBusinessId(businessId: String): List<AvailabilityException> =
+        collection
+            .whereEqualTo(
+                FirestoreConstants.Fields.AvailabilityException.BUSINESS_ID,
+                businessId
+            )
+            .get()
+            .get()
+            .documents
+            .map { AvailabilityExceptionMapper.fromMap(id = it.id, map = it.data) }
+            .filter { it.deletedAt == null }
+            .sortedBy { it.startAt }
+
     /**
      * Bounded on both sides so the query never walks the resource's whole
      * exception history: an exception can only overlap the slot if it ends
