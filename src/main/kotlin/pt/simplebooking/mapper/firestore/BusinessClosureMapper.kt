@@ -18,6 +18,21 @@ object BusinessClosureMapper {
             deletedAt = map.instant(Firestore.Fields.BusinessClosure.DELETED_AT)
         )
 
+    fun toMap(closure: BusinessClosure): Map<String, Any> = buildMap {
+        closure.businessId?.let {
+            put(Firestore.Fields.BusinessClosure.BUSINESS_ID, it)
+        }
+        closure.name?.let {
+            put(Firestore.Fields.BusinessClosure.NAME, it)
+        }
+        closure.startDate?.let {
+            put(Firestore.Fields.BusinessClosure.START_DATE, it.toString())
+        }
+        closure.endDate?.let {
+            put(Firestore.Fields.BusinessClosure.END_DATE, it.toString())
+        }
+    }
+
     private fun Map<String, Any>.string(key: String): String? = this[key] as? String
 
     private fun Map<String, Any>.date(key: String): LocalDate? =

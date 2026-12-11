@@ -22,7 +22,6 @@ class AvailabilityExceptionController(
     ): ResponseEntity<List<AvailabilityExceptionResponse>> {
         val idToken = firebaseTokenService.extractBearerToken(authHeader)
         val decodedToken = firebaseTokenService.verifyToken(idToken)
-        firebaseTokenService.verifyAdminRole(decodedToken)
         firebaseTokenService.verifyBusinessOwnership(decodedToken, businessId)
         return ResponseEntity.ok(
             availabilityExceptionService.getAvailabilityExceptionsByBusinessId(businessId)

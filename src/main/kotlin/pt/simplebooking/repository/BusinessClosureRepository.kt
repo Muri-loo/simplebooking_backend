@@ -1,5 +1,6 @@
 package pt.simplebooking.repository
 
+import com.google.cloud.firestore.FieldValue
 import com.google.cloud.firestore.Firestore
 import org.springframework.cache.annotation.Cacheable
 import org.springframework.stereotype.Repository
@@ -52,5 +53,38 @@ class BusinessClosureRepository(
             }
             .filter { it.deletedAt == null }
 
+    fun findById(closureId: String): BusinessClosure {
+        val document = collection
+            .document(closureId)
+            .get()
+            .get()
 
+        if (document.exists().not())
+            throw IllegalArgumentException("Business closure with ID $closureId not found")
+
+        return BusinessClosureMapper.fromMap(
+            id = document.id,
+            map = document.data.orEmpty()
+        )
+    }
+
+    fun create(closure: BusinessClosure): BusinessClosure {
+        val document = collection.document()
+        val data = BusinessClosureMapper.toMap(closure) + mapOf(
+            FirestoreConstants.Fields.BusinessClosure.CREATED_AT to
+                    FieldValue.serverTimestamp(),
+            FirestoreConstants.Fields.BusinessClosure.UPDATED_AT to
+                    FieldValue.serverTimestamp()
+        )
+
+        document.set(data).get()
+
+        return closure.copy(id = document.id)
+    }
+
+    fun delete(closureId: String) {
+        collection.document(closureId)
+            .delete()
+            .get()
+    }
 }
