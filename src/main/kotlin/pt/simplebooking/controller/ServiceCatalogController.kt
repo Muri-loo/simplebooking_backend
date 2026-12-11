@@ -19,7 +19,7 @@ class ServiceCatalogController(
     private val serviceCatalogService: ServiceCatalogService,
     private val firebaseTokenService: FirebaseTokenService
 ) {
-    @PostMapping("/service-catalog")
+    @PostMapping("/service-catalog/create")
     fun createService(
         @RequestHeader("Authorization") authHeader: String,
         @RequestBody request: CreateServiceRequest
