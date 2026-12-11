@@ -2,16 +2,21 @@ package pt.simplebooking.controller
 
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.auth.FirebaseToken
+import io.mockk.Runs
 import io.mockk.every
+import io.mockk.just
 import io.mockk.mockk
 import io.mockk.verify
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.springframework.test.web.servlet.MockMvc
+import org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete
 import org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get
 import org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath
 import org.springframework.test.web.servlet.result.MockMvcResultMatchers.status
 import org.springframework.test.web.servlet.setup.MockMvcBuilders
+import pt.simplebooking.error.BusinessAccessDeniedException
+import pt.simplebooking.error.BusinessResourceNotFoundException
 import pt.simplebooking.error.GlobalExceptionHandler
 import pt.simplebooking.error.InvalidRequestException
 import pt.simplebooking.models.dto.response.AvailabilityExceptionResponse
@@ -90,8 +95,7 @@ class AvailabilityExceptionControllerTest {
     }
 
     @Test
-    fun shouldReturnBadRequestWhenBusinessIdIsBlank() {
-        every { decodedToken.claims } returns mapOf(
+    fun shouldReturnBadRequestWhenBusinessIdIsBlank() {        every { decodedToken.claims } returns mapOf(
             "admin" to true,
             "businessId" to " "
         )
@@ -190,6 +194,67 @@ class AvailabilityExceptionControllerTest {
 
         verify(exactly = 0) {
             availabilityExceptionService.getAvailabilityExceptionsByBusinessId(any())
+        }
+    }
+
+    @Test
+    fun shouldDeleteAvailabilityException() {
+        every {
+            availabilityExceptionService.deleteAvailabilityException(EXCEPTION_ID, decodedToken)
+        } just Runs
+
+        mockMvc.perform(
+            delete("/availability-exceptions/$EXCEPTION_ID")
+                .header("Authorization", AUTH_HEADER)
+        )
+            .andExpect(status().isNoContent)
+
+        verify(exactly = 1) {
+            availabilityExceptionService.deleteAvailabilityException(
+                EXCEPTION_ID,
+                decodedToken
+            )
+        }
+    }
+
+    @Test
+    fun shouldReturnNotFoundWhenDeletingMissingException() {
+        every {
+            availabilityExceptionService.deleteAvailabilityException(EXCEPTION_ID, decodedToken)
+        } throws BusinessResourceNotFoundException(
+            "Availability exception with ID '$EXCEPTION_ID' does not exist"
+        )
+
+        mockMvc.perform(
+            delete("/availability-exceptions/$EXCEPTION_ID")
+                .header("Authorization", AUTH_HEADER)
+        )
+            .andExpect(status().isNotFound)
+            .andExpect(jsonPath("$.status").value(404))
+            .andExpect(
+                jsonPath("$.message")
+                    .value("Availability exception with ID '$EXCEPTION_ID' does not exist")
+            )
+    }
+
+    @Test
+    fun shouldRejectDeleteWithoutAdminRole() {
+        every {
+            availabilityExceptionService.deleteAvailabilityException(EXCEPTION_ID, decodedToken)
+        } throws BusinessAccessDeniedException("User does not have admin privileges")
+
+        mockMvc.perform(
+            delete("/availability-exceptions/$EXCEPTION_ID")
+                .header("Authorization", AUTH_HEADER)
+        )
+            .andExpect(status().isForbidden)
+            .andExpect(jsonPath("$.status").value(403))
+            .andExpect(
+                jsonPath("$.message").value("User does not have admin privileges")
+            )
+
+        verify(exactly = 1) {
+            availabilityExceptionService.deleteAvailabilityException(EXCEPTION_ID, decodedToken)
         }
     }
 

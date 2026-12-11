@@ -1,11 +1,16 @@
 package pt.simplebooking.service
 
+import com.google.firebase.auth.FirebaseToken
+import io.mockk.Runs
 import io.mockk.every
+import io.mockk.just
 import io.mockk.mockk
 import io.mockk.verify
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertThrows
 import org.mapstruct.factory.Mappers
+import pt.simplebooking.error.BusinessAccessDeniedException
+import pt.simplebooking.error.BusinessResourceNotFoundException
 import pt.simplebooking.error.InvalidRequestException
 import pt.simplebooking.mapper.dto.AvailabilityExceptionResponseMapper
 import pt.simplebooking.models.bo.AvailabilityException
@@ -17,9 +22,11 @@ class AvailabilityExceptionServiceTest {
     private val availabilityExceptionRepository = mockk<AvailabilityExceptionRepository>()
     private val availabilityExceptionResponseMapper =
         Mappers.getMapper(AvailabilityExceptionResponseMapper::class.java)
+    private val firebaseTokenService = mockk<FirebaseTokenService>()
     private val availabilityExceptionService = AvailabilityExceptionService(
         availabilityExceptionRepository = availabilityExceptionRepository,
-        availabilityExceptionResponseMapper = availabilityExceptionResponseMapper
+        availabilityExceptionResponseMapper = availabilityExceptionResponseMapper,
+        firebaseTokenService = firebaseTokenService
     )
 
     @Test
@@ -94,6 +101,106 @@ class AvailabilityExceptionServiceTest {
             .getAvailabilityExceptionsByBusinessId(BUSINESS_ID)
 
         assertEquals(listOf(EXCEPTION_ID), response.map { it.id })
+    }
+
+    @Test
+    fun shouldDeleteAvailabilityException() {
+        val decodedToken = mockk<FirebaseToken>()
+        every { firebaseTokenService.verifyAdminRole(decodedToken) } just Runs
+        every {
+            availabilityExceptionRepository.findById(EXCEPTION_ID)
+        } returns AvailabilityException(
+            id = EXCEPTION_ID,
+            businessId = BUSINESS_ID,
+            resourceId = RESOURCE_ID
+        )
+        every {
+            firebaseTokenService.verifyBusinessOwnership(decodedToken, BUSINESS_ID)
+        } just Runs
+        every { availabilityExceptionRepository.delete(EXCEPTION_ID) } just Runs
+
+        availabilityExceptionService.deleteAvailabilityException(
+            exceptionId = EXCEPTION_ID,
+            decodedToken = decodedToken
+        )
+
+        verify(exactly = 1) { availabilityExceptionRepository.delete(EXCEPTION_ID) }
+    }
+
+    @Test
+    fun shouldRejectBlankExceptionIdOnDelete() {
+        val decodedToken = mockk<FirebaseToken>()
+        every { firebaseTokenService.verifyAdminRole(decodedToken) } just Runs
+
+        assertThrows<InvalidRequestException> {
+            availabilityExceptionService.deleteAvailabilityException(
+                exceptionId = " ",
+                decodedToken = decodedToken
+            )
+        }
+
+        verify(exactly = 0) { availabilityExceptionRepository.findById(any()) }
+        verify(exactly = 0) { availabilityExceptionRepository.delete(any()) }
+    }
+
+    @Test
+    fun shouldRejectDeleteWhenExceptionDoesNotExist() {
+        val decodedToken = mockk<FirebaseToken>()
+        every { firebaseTokenService.verifyAdminRole(decodedToken) } just Runs
+        every {
+            availabilityExceptionRepository.findById(EXCEPTION_ID)
+        } returns null
+
+        assertThrows<BusinessResourceNotFoundException> {
+            availabilityExceptionService.deleteAvailabilityException(
+                exceptionId = EXCEPTION_ID,
+                decodedToken = decodedToken
+            )
+        }
+
+        verify(exactly = 0) { availabilityExceptionRepository.delete(any()) }
+    }
+
+    @Test
+    fun shouldRejectDeleteWhenExceptionHasNoBusinessId() {
+        val decodedToken = mockk<FirebaseToken>()
+        every { firebaseTokenService.verifyAdminRole(decodedToken) } just Runs
+        every {
+            availabilityExceptionRepository.findById(EXCEPTION_ID)
+        } returns AvailabilityException(id = EXCEPTION_ID, businessId = null)
+
+        assertThrows<BusinessResourceNotFoundException> {
+            availabilityExceptionService.deleteAvailabilityException(
+                exceptionId = EXCEPTION_ID,
+                decodedToken = decodedToken
+            )
+        }
+
+        verify(exactly = 0) { availabilityExceptionRepository.delete(any()) }
+    }
+
+    @Test
+    fun shouldRejectDeleteForAnotherBusiness() {
+        val decodedToken = mockk<FirebaseToken>()
+        every { firebaseTokenService.verifyAdminRole(decodedToken) } just Runs
+        every {
+            availabilityExceptionRepository.findById(EXCEPTION_ID)
+        } returns AvailabilityException(
+            id = EXCEPTION_ID,
+            businessId = BUSINESS_ID
+        )
+        every {
+            firebaseTokenService.verifyBusinessOwnership(decodedToken, BUSINESS_ID)
+        } throws BusinessAccessDeniedException("User does not own this business")
+
+        assertThrows<BusinessAccessDeniedException> {
+            availabilityExceptionService.deleteAvailabilityException(
+                exceptionId = EXCEPTION_ID,
+                decodedToken = decodedToken
+            )
+        }
+
+        verify(exactly = 0) { availabilityExceptionRepository.delete(any()) }
     }
 
     private companion object {

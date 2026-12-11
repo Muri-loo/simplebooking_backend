@@ -1,6 +1,7 @@
 package pt.simplebooking.controller
 
 import org.springframework.http.ResponseEntity
+import org.springframework.web.bind.annotation.DeleteMapping
 import org.springframework.web.bind.annotation.GetMapping
 import org.springframework.web.bind.annotation.PathVariable
 import org.springframework.web.bind.annotation.RequestHeader
@@ -14,6 +15,17 @@ class AvailabilityExceptionController(
     private val availabilityExceptionService: AvailabilityExceptionService,
     private val firebaseTokenService: FirebaseTokenService
 ) {
+
+    @DeleteMapping("/availability-exceptions/{exceptionId}")
+    fun deleteAvailabilityException(
+        @PathVariable("exceptionId") exceptionId: String,
+        @RequestHeader("Authorization") authHeader: String
+    ): ResponseEntity<Void> {
+        val idToken = firebaseTokenService.extractBearerToken(authHeader)
+        val decodedToken = firebaseTokenService.verifyToken(idToken)
+        availabilityExceptionService.deleteAvailabilityException(exceptionId, decodedToken)
+        return ResponseEntity.noContent().build()
+    }
 
     @GetMapping("/availability-exceptions/{businessId}")
     fun getAvailabilityExceptionsByBusinessId(
