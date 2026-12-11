@@ -2,6 +2,7 @@ package pt.simplebooking.repository
 
 import com.google.cloud.firestore.FieldValue
 import com.google.cloud.firestore.Firestore
+import org.springframework.cache.annotation.CacheEvict
 import org.springframework.cache.annotation.Cacheable
 import org.springframework.stereotype.Repository
 import pt.simplebooking.config.CacheNames
@@ -33,6 +34,43 @@ class ServiceCatalogRepository(
             FirestoreConstants.Fields.ServiceCatalog.SERVICES
         )?.let(ServiceItemMapper::fromRaw)
             ?: emptyList()
+    }
+
+    @CacheEvict(
+        value = [CacheNames.SERVICE_CATALOG_BY_BUSINESS],
+        key = "#businessId"
+    )
+    fun createServiceCatalog(businessId: String, services: List<ServiceItem>) {
+        collection.document(businessId)
+            .set(
+                mapOf(
+                    FirestoreConstants.Fields.ServiceCatalog.BUSINESS_ID to businessId,
+                    FirestoreConstants.Fields.ServiceCatalog.SERVICES to
+                            services.map(ServiceItemMapper::toMap),
+                    FirestoreConstants.Fields.ServiceCatalog.CREATED_AT to
+                            FieldValue.serverTimestamp(),
+                    FirestoreConstants.Fields.ServiceCatalog.UPDATED_AT to
+                            FieldValue.serverTimestamp()
+                )
+            )
+            .get()
+    }
+
+    @CacheEvict(
+        value = [CacheNames.SERVICE_CATALOG_BY_BUSINESS],
+        key = "#businessId"
+    )
+    fun updateServiceCatalog(businessId: String, services: List<ServiceItem>) {
+        collection.document(businessId)
+            .update(
+                mapOf(
+                    FirestoreConstants.Fields.ServiceCatalog.SERVICES to
+                            services.map(ServiceItemMapper::toMap),
+                    FirestoreConstants.Fields.ServiceCatalog.UPDATED_AT to
+                            FieldValue.serverTimestamp()
+                )
+            )
+            .get()
     }
 
     fun removeService(businessId: String, serviceId: String): RemoveServiceResult {

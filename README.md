@@ -68,6 +68,17 @@ Response travels back up the same layers
 5. The service converts the BOs into `ServiceCatalogResponse` DTOs (via the DTO mapper).
 6. The controller returns the DTO list as JSON.
 
+### Example: creating a service
+
+1. `ServiceCatalogController` receives `POST /service-catalog` with a bearer token and a
+   `CreateServiceRequest` (`name`, `price`, `durationMinutes`, optional `color`).
+2. It delegates to `ServiceCatalogService.createService(...)`, which validates the payload, verifies
+   the admin role and business ownership, and builds a `ServiceItem` with a generated ID.
+3. The service reads the current catalog, appends the new `ServiceItem`, and persists it through
+   `ServiceCatalogRepository.createServiceCatalog(...)` when this is the first service or
+   `ServiceCatalogRepository.updateServiceCatalog(...)` when the catalog already exists.
+4. The controller returns `201 Created` with an empty body.
+
 ### Cross-cutting concerns
 
 - **Error handling:** `error/GlobalExceptionHandler` is a `@RestControllerAdvice` that converts

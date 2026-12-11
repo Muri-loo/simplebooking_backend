@@ -7,14 +7,18 @@ import io.mockk.runs
 import io.mockk.verify
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
+import org.springframework.http.MediaType
 import org.springframework.test.web.servlet.MockMvc
 import org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete
 import org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get
+import org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post
+import org.springframework.test.web.servlet.result.MockMvcResultMatchers.content
 import org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath
 import org.springframework.test.web.servlet.result.MockMvcResultMatchers.status
 import org.springframework.test.web.servlet.setup.MockMvcBuilders
 import pt.simplebooking.error.BusinessResourceNotFoundException
 import pt.simplebooking.error.GlobalExceptionHandler
+import pt.simplebooking.models.dto.request.CreateServiceRequest
 import pt.simplebooking.models.dto.response.ServiceCatalogResponse
 import pt.simplebooking.service.FirebaseTokenService
 import pt.simplebooking.service.ServiceCatalogService
@@ -77,6 +81,74 @@ class ServiceCatalogControllerTest {
             .andExpect(
                 jsonPath("$.message").value("Service catalog not found")
             )
+    }
+
+    @Test
+    fun shouldCreateService() {
+        // Arrange
+        val idToken = "valid-token"
+        val request = CreateServiceRequest(
+            name = "Haircut",
+            price = 13.0,
+            durationMinutes = 30,
+            color = "blue"
+        )
+
+        every {
+            mockServiceCatalogService.createService(request, any())
+        } just runs
+
+        // Act & Assert
+        mockMvc.perform(
+            post("/service-catalog")
+                .header("Authorization", "Bearer $idToken")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(
+                    """
+                    {
+                      "name": "Haircut",
+                      "price": 13,
+                      "durationMinutes": 30,
+                      "color": "blue"
+                    }
+                    """.trimIndent()
+                )
+        )
+            .andExpect(status().isCreated())
+            .andExpect(content().string(""))
+
+        verify(exactly = 1) {
+            mockServiceCatalogService.createService(request, any())
+        }
+    }
+
+    @Test
+    fun shouldReturnBadRequestWhenCreateAuthorizationHeaderIsNotBearer() {
+        // Act & Assert
+        mockMvc.perform(
+            post("/service-catalog")
+                .header("Authorization", "Invalid token")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(
+                    """
+                    {
+                      "name": "Haircut",
+                      "price": 13,
+                      "durationMinutes": 30
+                    }
+                    """.trimIndent()
+                )
+        )
+            .andExpect(status().isBadRequest())
+            .andExpect(jsonPath("$.status").value(400))
+            .andExpect(
+                jsonPath("$.message")
+                    .value("Authorization header must use the 'Bearer' scheme")
+            )
+
+        verify(exactly = 0) {
+            mockServiceCatalogService.createService(any(), any())
+        }
     }
 
     @Test
