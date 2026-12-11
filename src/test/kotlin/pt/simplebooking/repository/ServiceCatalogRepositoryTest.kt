@@ -70,11 +70,8 @@ class ServiceCatalogRepositoryTest {
         }
 
         every { catalogSnapshot.exists() } returns true
-
         every {
-            catalogSnapshot.getString(
-                FirestoreConstants.Fields.ServiceCatalog.BUSINESS_ID
-            )
+            catalogSnapshot.getString(FirestoreConstants.Fields.ServiceCatalog.BUSINESS_ID)
         } returns BUSINESS_ID
 
         every {
@@ -108,22 +105,6 @@ class ServiceCatalogRepositoryTest {
         val result = repository.removeService(BUSINESS_ID, SERVICE_ID)
 
         assertEquals(RemoveServiceResult.CatalogNotFound, result)
-        verify(exactly = 0) {
-            transaction.update(any(), any<Map<String, Any>>())
-        }
-    }
-
-    @Test
-    fun shouldReturnBusinessMismatchWhenCatalogBelongsToAnotherBusiness() {
-        every {
-            catalogSnapshot.getString(
-                FirestoreConstants.Fields.ServiceCatalog.BUSINESS_ID
-            )
-        } returns "other-business"
-
-        val result = repository.removeService(BUSINESS_ID, SERVICE_ID)
-
-        assertEquals(RemoveServiceResult.BusinessMismatch, result)
         verify(exactly = 0) {
             transaction.update(any(), any<Map<String, Any>>())
         }

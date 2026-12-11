@@ -40,39 +40,50 @@ class ServiceCatalogRepository(
         value = [CacheNames.SERVICE_CATALOG_BY_BUSINESS],
         key = "#businessId"
     )
-    fun createServiceCatalog(businessId: String, services: List<ServiceItem>) {
-        collection.document(businessId)
-            .set(
+    fun addService(businessId: String, service: ServiceItem) {
+        val catalogReference = collection.document(businessId)
+
+        firestore.runTransaction<Unit> { transaction ->
+            val catalog = transaction.get(catalogReference).get()
+
+            if (!catalog.exists()) {
+                transaction.set(
+                    catalogReference,
+                    mapOf(
+                        FirestoreConstants.Fields.ServiceCatalog.BUSINESS_ID to
+                                businessId,
+                        FirestoreConstants.Fields.ServiceCatalog.SERVICES to
+                                listOf(ServiceItemMapper.toMap(service)),
+                        FirestoreConstants.Fields.ServiceCatalog.CREATED_AT to
+                                FieldValue.serverTimestamp(),
+                        FirestoreConstants.Fields.ServiceCatalog.UPDATED_AT to
+                                FieldValue.serverTimestamp()
+                    )
+                )
+                return@runTransaction
+            }
+
+            val services = catalog.get(
+                FirestoreConstants.Fields.ServiceCatalog.SERVICES
+            )?.let(ServiceItemMapper::fromRaw)
+                ?: emptyList()
+
+            transaction.update(
+                catalogReference,
                 mapOf(
-                    FirestoreConstants.Fields.ServiceCatalog.BUSINESS_ID to businessId,
                     FirestoreConstants.Fields.ServiceCatalog.SERVICES to
-                            services.map(ServiceItemMapper::toMap),
-                    FirestoreConstants.Fields.ServiceCatalog.CREATED_AT to
-                            FieldValue.serverTimestamp(),
+                            (services + service).map(ServiceItemMapper::toMap),
                     FirestoreConstants.Fields.ServiceCatalog.UPDATED_AT to
                             FieldValue.serverTimestamp()
                 )
             )
-            .get()
+        }.get()
     }
 
     @CacheEvict(
         value = [CacheNames.SERVICE_CATALOG_BY_BUSINESS],
         key = "#businessId"
     )
-    fun updateServiceCatalog(businessId: String, services: List<ServiceItem>) {
-        collection.document(businessId)
-            .update(
-                mapOf(
-                    FirestoreConstants.Fields.ServiceCatalog.SERVICES to
-                            services.map(ServiceItemMapper::toMap),
-                    FirestoreConstants.Fields.ServiceCatalog.UPDATED_AT to
-                            FieldValue.serverTimestamp()
-                )
-            )
-            .get()
-    }
-
     fun removeService(businessId: String, serviceId: String): RemoveServiceResult {
         val catalogReference = collection
             .document(businessId)

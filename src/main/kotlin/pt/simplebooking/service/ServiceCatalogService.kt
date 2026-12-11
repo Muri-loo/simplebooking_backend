@@ -111,14 +111,7 @@ class ServiceCatalogService(
             service.id
         )
 
-        val existingServices = serviceCatalogRepository.findByBusinessId(businessId)
-
-        if (existingServices == null) {
-            serviceCatalogRepository.createServiceCatalog(businessId, listOf(service))
-        } else {
-            val updatedServices = existingServices + service
-            serviceCatalogRepository.updateServiceCatalog(businessId, updatedServices)
-        }
+        serviceCatalogRepository.addService(businessId, service)
     }
 
     private fun removeService(businessId: String, serviceId: String) {

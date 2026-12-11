@@ -49,9 +49,7 @@ class ServiceCatalogCacheTest {
         every { catalogFuture.get() } returns catalogSnapshot
         every { catalogSnapshot.exists() } returns true
         every {
-            catalogSnapshot.getString(
-                FirestoreConstants.Fields.ServiceCatalog.BUSINESS_ID
-            )
+            catalogSnapshot.getString(FirestoreConstants.Fields.ServiceCatalog.BUSINESS_ID)
         } returns BUSINESS_ID
         every {
             catalogSnapshot.get(FirestoreConstants.Fields.ServiceCatalog.SERVICES)
@@ -78,6 +76,18 @@ class ServiceCatalogCacheTest {
 
         assertEquals(first, second)
         verify(exactly = 1) { catalogReference.get() }
+    }
+
+    @Test
+    fun shouldEvictCachedCatalogAfterRemovingService() {
+        val cachedRepository = cachedRepository(repository)
+
+        val first = cachedRepository.findByBusinessId(BUSINESS_ID)
+        cachedRepository.removeService(BUSINESS_ID, "service-1")
+        val second = cachedRepository.findByBusinessId(BUSINESS_ID)
+
+        assertEquals(first, second)
+        verify(exactly = 2) { catalogReference.get() }
     }
 
     @Test

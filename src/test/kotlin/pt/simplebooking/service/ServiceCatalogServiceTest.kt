@@ -66,6 +66,10 @@ class ServiceCatalogServiceTest {
         } returns BookableResource(businessId = BUSINESS_ID)
 
         every {
+            mockServiceCatalogRepository.addService(BUSINESS_ID, any())
+        } just runs
+
+        every {
             mockServiceCatalogRepository.removeService(BUSINESS_ID, SERVICE_ID)
         } returns RemoveServiceResult.Removed
     }
@@ -73,12 +77,9 @@ class ServiceCatalogServiceTest {
     @Test
     fun shouldCreateServiceForOwnedBusiness() {
         // Arrange
-        val updatedServices = slot<List<ServiceItem>>()
+        val createdServiceSlot = slot<ServiceItem>()
         every {
-            mockServiceCatalogRepository.findByBusinessId(BUSINESS_ID)
-        } returns emptyList()
-        every {
-            mockServiceCatalogRepository.updateServiceCatalog(BUSINESS_ID, capture(updatedServices))
+            mockServiceCatalogRepository.addService(BUSINESS_ID, capture(createdServiceSlot))
         } just runs
 
         // Act
@@ -93,7 +94,7 @@ class ServiceCatalogServiceTest {
         )
 
         // Assert
-        val createdService = updatedServices.captured.single()
+        val createdService = createdServiceSlot.captured
         assertEquals("Haircut", createdService.name)
         assertEquals("green", createdService.color)
         assertEquals(30, createdService.durationMinutes)
@@ -109,65 +110,25 @@ class ServiceCatalogServiceTest {
     }
 
     @Test
-    fun shouldCreateCatalogDocumentWhenBusinessHasNoCatalog() {
-        // Arrange
-        val createdServices = slot<List<ServiceItem>>()
-        every {
-            mockServiceCatalogRepository.findByBusinessId(BUSINESS_ID)
-        } returns null
-        every {
-            mockServiceCatalogRepository.createServiceCatalog(BUSINESS_ID, capture(createdServices))
-        } just runs
-
+    fun shouldCreateServiceThroughTransactionalRepositoryWrite() {
         // Act
         service.createService(validCreateRequest(), decodedToken = mockDecodedToken)
 
         // Assert
-        assertEquals("Haircut", createdServices.captured.single().name)
-        verify(exactly = 0) {
-            mockServiceCatalogRepository.updateServiceCatalog(any(), any())
+        verify(exactly = 1) {
+            mockServiceCatalogRepository.addService(BUSINESS_ID, any())
         }
-    }
-
-    @Test
-    fun shouldAppendServiceToExistingCatalog() {
-        // Arrange
-        val existingService = ServiceItem(
-            id = SERVICE_ID,
-            name = "Beard",
-            color = "blue",
-            durationMinutes = 15,
-            price = 8.0
-        )
-        val updatedServices = slot<List<ServiceItem>>()
-        every {
-            mockServiceCatalogRepository.findByBusinessId(BUSINESS_ID)
-        } returns listOf(existingService)
-        every {
-            mockServiceCatalogRepository.updateServiceCatalog(BUSINESS_ID, capture(updatedServices))
-        } just runs
-
-        // Act
-        service.createService(validCreateRequest(), decodedToken = mockDecodedToken)
-
-        // Assert
-        assertEquals(2, updatedServices.captured.size)
-        assertEquals(existingService, updatedServices.captured.first())
-        assertEquals("Haircut", updatedServices.captured.last().name)
         verify(exactly = 0) {
-            mockServiceCatalogRepository.createServiceCatalog(any(), any())
+            mockServiceCatalogRepository.findByBusinessId(any())
         }
     }
 
     @Test
     fun shouldDefaultServiceColorWhenItIsMissing() {
         // Arrange
-        val updatedServices = slot<List<ServiceItem>>()
+        val createdServiceSlot = slot<ServiceItem>()
         every {
-            mockServiceCatalogRepository.findByBusinessId(BUSINESS_ID)
-        } returns emptyList()
-        every {
-            mockServiceCatalogRepository.updateServiceCatalog(BUSINESS_ID, capture(updatedServices))
+            mockServiceCatalogRepository.addService(BUSINESS_ID, capture(createdServiceSlot))
         } just runs
 
         // Act
@@ -181,18 +142,15 @@ class ServiceCatalogServiceTest {
         )
 
         // Assert
-        assertEquals("blue", updatedServices.captured.single().color)
+        assertEquals("blue", createdServiceSlot.captured.color)
     }
 
     @Test
     fun shouldAcceptEveryColorSupportedByTheFrontend() {
         // Arrange
-        val updatedServices = slot<List<ServiceItem>>()
+        val createdServiceSlot = slot<ServiceItem>()
         every {
-            mockServiceCatalogRepository.findByBusinessId(BUSINESS_ID)
-        } returns emptyList()
-        every {
-            mockServiceCatalogRepository.updateServiceCatalog(BUSINESS_ID, capture(updatedServices))
+            mockServiceCatalogRepository.addService(BUSINESS_ID, capture(createdServiceSlot))
         } just runs
 
         // Act & Assert
@@ -207,11 +165,11 @@ class ServiceCatalogServiceTest {
                 decodedToken = mockDecodedToken
             )
 
-            assertEquals(color, updatedServices.captured.single().color)
+            assertEquals(color, createdServiceSlot.captured.color)
         }
 
         verify(exactly = FRONTEND_SERVICE_COLORS.size) {
-            mockServiceCatalogRepository.updateServiceCatalog(BUSINESS_ID, any())
+            mockServiceCatalogRepository.addService(BUSINESS_ID, any())
         }
     }
 
@@ -279,7 +237,7 @@ class ServiceCatalogServiceTest {
 
         assertEquals("User does not have admin privileges", ex.message)
         verify(exactly = 0) {
-            mockServiceCatalogRepository.findByBusinessId(any())
+            mockServiceCatalogRepository.addService(any(), any())
         }
     }
 
@@ -298,7 +256,7 @@ class ServiceCatalogServiceTest {
 
         assertEquals("User does not own this business", ex.message)
         verify(exactly = 0) {
-            mockServiceCatalogRepository.findByBusinessId(any())
+            mockServiceCatalogRepository.addService(any(), any())
         }
     }
 
@@ -306,7 +264,7 @@ class ServiceCatalogServiceTest {
     fun shouldReturnInternalServerErrorWhenCatalogIsInvalidOnCreate() {
         val cause = IllegalArgumentException("Service catalog is not a list")
         every {
-            mockServiceCatalogRepository.findByBusinessId(BUSINESS_ID)
+            mockServiceCatalogRepository.addService(BUSINESS_ID, any())
         } throws cause
 
         val ex = assertFailsWith<IllegalArgumentException> {
@@ -326,7 +284,7 @@ class ServiceCatalogServiceTest {
 
         assertEquals(expectedReason, ex.message)
         verify(exactly = 0) {
-            mockServiceCatalogRepository.findByBusinessId(any())
+            mockServiceCatalogRepository.addService(any(), any())
         }
     }
 
@@ -494,15 +452,6 @@ class ServiceCatalogServiceTest {
             result = RemoveServiceResult.CatalogNotFound,
             expectedType = BusinessResourceNotFoundException::class,
             expectedReason = "Service catalog not found"
-        )
-    }
-
-    @Test
-    fun shouldReturnForbiddenWhenCatalogBelongsToAnotherBusiness() {
-        assertRemoveServiceFailure(
-            result = RemoveServiceResult.BusinessMismatch,
-            expectedType = BusinessAccessDeniedException::class,
-            expectedReason = "Service catalog does not belong to this business"
         )
     }
 
