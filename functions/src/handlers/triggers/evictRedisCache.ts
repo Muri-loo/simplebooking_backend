@@ -5,8 +5,8 @@ import {
     BUSINESS_SHOP_FIELDS,
     COLLECTIONS,
     SERVICE_CATALOG_FIELDS,
-} from "../constants.js";
-import {evictRedisKeys, redisSecrets} from "../config/redis";
+} from "../../constants.js";
+import {evictRedisKeys, redisSecrets} from "../../config/redis";
 
 type WrittenEvent = FirestoreEvent<Change<DocumentSnapshot> | undefined>;
 
