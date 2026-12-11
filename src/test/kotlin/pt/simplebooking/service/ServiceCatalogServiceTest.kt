@@ -19,6 +19,7 @@ import pt.simplebooking.error.InvalidRequestException
 import pt.simplebooking.mapper.dto.ServiceCatalogMapper
 import pt.simplebooking.models.bo.BookableResource
 import pt.simplebooking.models.bo.ServiceItem
+import pt.simplebooking.models.dto.response.ServiceCatalogAdminResponse
 import pt.simplebooking.models.dto.response.ServiceCatalogResponse
 import pt.simplebooking.repository.BookableResourceRepository
 import pt.simplebooking.repository.RemoveServiceResult
@@ -53,6 +54,17 @@ class ServiceCatalogServiceTest {
             ServiceCatalogResponse(
                 id = item.id!!,
                 name = item.name!!,
+                price = item.price!!.toInt()
+            )
+        }
+
+        every { mockServiceCatalogMapper.toAdminDTO(any()) } answers {
+            val item = firstArg<ServiceItem>()
+            ServiceCatalogAdminResponse(
+                id = item.id!!,
+                name = item.name!!,
+                color = item.color!!,
+                durationMinutes = item.durationMinutes!!,
                 price = item.price!!.toInt()
             )
         }
@@ -364,6 +376,127 @@ class ServiceCatalogServiceTest {
 
         verify(exactly = 0) {
             mockServiceCatalogRepository.findByBusinessId(any())
+        }
+    }
+
+    @Test
+    fun shouldReturnAdminServicesWithColorForBusiness() {
+        // Arrange
+        every {
+            mockServiceCatalogRepository.findByBusinessId(BUSINESS_ID)
+        } returns listOf(
+            ServiceItem(
+                id = SERVICE_ID,
+                name = "Haircut",
+                color = "blue",
+                durationMinutes = 30,
+                price = 13
+            ),
+            ServiceItem(
+                id = "service-2",
+                name = "Beard",
+                color = "green",
+                durationMinutes = 15,
+                price = 8
+            )
+        )
+
+        // Act
+        val services = service.getServiceCatalogAdmin(VALID_TOKEN)
+
+        // Assert
+        assertEquals(
+            listOf(
+                ServiceCatalogAdminResponse(
+                    id = SERVICE_ID,
+                    name = "Haircut",
+                    color = "blue",
+                    durationMinutes = 30,
+                    price = 13
+                ),
+                ServiceCatalogAdminResponse(
+                    id = "service-2",
+                    name = "Beard",
+                    color = "green",
+                    durationMinutes = 15,
+                    price = 8
+                )
+            ),
+            services
+        )
+    }
+
+    @Test
+    fun shouldVerifyAdminRoleAndOwnershipWhenFetchingAdminCatalog() {
+        every {
+            mockServiceCatalogRepository.findByBusinessId(BUSINESS_ID)
+        } returns listOf(
+            ServiceItem(
+                id = SERVICE_ID,
+                name = "Haircut",
+                color = "blue",
+                durationMinutes = 30,
+                price = 13
+            )
+        )
+
+        service.getServiceCatalogAdmin(VALID_TOKEN)
+
+        verify(exactly = 1) {
+            mockFirebaseTokenService.verifyAdminRole(mockDecodedToken)
+        }
+        verify(exactly = 1) {
+            mockFirebaseTokenService.verifyBusinessOwnership(
+                mockDecodedToken,
+                BUSINESS_ID
+            )
+        }
+    }
+
+    @Test
+    fun shouldSkipAdminServicesMissingRequiredFields() {
+        every {
+            mockServiceCatalogRepository.findByBusinessId(BUSINESS_ID)
+        } returns listOf(
+            ServiceItem(
+                id = "no-color",
+                name = "Haircut",
+                durationMinutes = 30,
+                price = 13
+            ),
+            ServiceItem(
+                id = SERVICE_ID,
+                name = "Beard",
+                color = "green",
+                durationMinutes = 15,
+                price = 8
+            )
+        )
+
+        val services = service.getServiceCatalogAdmin(VALID_TOKEN)
+
+        assertEquals(
+            listOf(
+                ServiceCatalogAdminResponse(
+                    id = SERVICE_ID,
+                    name = "Beard",
+                    color = "green",
+                    durationMinutes = 15,
+                    price = 8
+                )
+            ),
+            services
+        )
+    }
+
+    @Test
+    fun shouldThrowNotFoundWhenAdminCatalogDoesNotExist() {
+        every {
+            mockServiceCatalogRepository.findByBusinessId(BUSINESS_ID)
+        } returns null
+
+        assertFailsWith<BusinessResourceNotFoundException> {
+            service.getServiceCatalogAdmin(VALID_TOKEN)
         }
     }
 

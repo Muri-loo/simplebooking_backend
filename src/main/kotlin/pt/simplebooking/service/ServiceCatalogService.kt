@@ -6,6 +6,7 @@ import pt.simplebooking.error.BusinessAccessDeniedException
 import pt.simplebooking.error.BusinessResourceNotFoundException
 import pt.simplebooking.error.InvalidRequestException
 import pt.simplebooking.mapper.dto.ServiceCatalogMapper
+import pt.simplebooking.models.dto.response.ServiceCatalogAdminResponse
 import pt.simplebooking.models.dto.response.ServiceCatalogResponse
 import pt.simplebooking.repository.BookableResourceRepository
 import pt.simplebooking.repository.RemoveServiceResult
@@ -34,6 +35,38 @@ class ServiceCatalogService(
                 service.id != null && service.name != null && service.price != null
             }
             .map(serviceCatalogMapper::toDTO)
+
+        return services.ifEmpty {
+            throw BusinessResourceNotFoundException(
+                "No service catalog found for business ID: $businessId"
+            )
+        }
+    }
+
+    fun getServiceCatalogAdmin(idToken: String): List<ServiceCatalogAdminResponse> {
+        val decodedToken = firebaseTokenService.verifyToken(idToken)
+
+        firebaseTokenService.verifyAdminRole(decodedToken)
+
+        val businessId = findBusinessId(decodedToken.uid)
+
+        firebaseTokenService.verifyBusinessOwnership(
+            decodedToken = decodedToken,
+            businessId = businessId
+        )
+
+        logger.debug("Fetching admin service catalog for businessId={}", businessId)
+
+        val services = serviceCatalogRepository.findByBusinessId(businessId)
+            .orEmpty()
+            .filter { service ->
+                service.id != null &&
+                    service.name != null &&
+                    service.color != null &&
+                    service.durationMinutes != null &&
+                    service.price != null
+            }
+            .map(serviceCatalogMapper::toAdminDTO)
 
         return services.ifEmpty {
             throw BusinessResourceNotFoundException(
