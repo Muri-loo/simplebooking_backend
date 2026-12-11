@@ -11,6 +11,7 @@ import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.springframework.http.MediaType
 import org.springframework.test.web.servlet.MockMvc
+import org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete
 import org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get
 import org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post
 import org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath
@@ -190,6 +191,32 @@ class BookingControllerTest {
             .andExpect(status().isUnauthorized())
 
         verify(exactly = 0) { bookingService.createBookingUser(any()) }
+    }
+
+    @Test
+    fun shouldDeleteBookingWithTheDecodedToken() {
+        every { firebaseAuth.verifyIdToken(VALID_TOKEN) } returns decodedToken
+        every { bookingService.deleteBooking(BOOKING_ID, decodedToken) } just runs
+
+        mockMvc.perform(
+            delete("/booking/$BOOKING_ID")
+                .header("Authorization", "Bearer $VALID_TOKEN")
+        )
+            .andExpect(status().isNoContent())
+
+        verify(exactly = 1) { bookingService.deleteBooking(BOOKING_ID, decodedToken) }
+    }
+
+    @Test
+    fun shouldReturnBadRequestWhenTheDeleteAuthorizationHeaderIsNotBearer() {
+        mockMvc.perform(
+            delete("/booking/$BOOKING_ID")
+                .header("Authorization", "Basic $VALID_TOKEN")
+        )
+            .andExpect(status().isBadRequest())
+            .andExpect(jsonPath("$.status").value(400))
+
+        verify(exactly = 0) { bookingService.deleteBooking(any(), any()) }
     }
 
     private fun adminBody() = """
