@@ -2,6 +2,7 @@ package pt.simplebooking.repository
 
 import com.google.cloud.firestore.FieldValue
 import com.google.cloud.firestore.Firestore
+import org.springframework.cache.annotation.CacheEvict
 import org.springframework.cache.annotation.Cacheable
 import org.springframework.stereotype.Repository
 import pt.simplebooking.config.CacheNames
@@ -35,6 +36,54 @@ class ServiceCatalogRepository(
             ?: emptyList()
     }
 
+    @CacheEvict(
+        value = [CacheNames.SERVICE_CATALOG_BY_BUSINESS],
+        key = "#businessId"
+    )
+    fun addService(businessId: String, service: ServiceItem) {
+        val catalogReference = collection.document(businessId)
+
+        firestore.runTransaction<Unit> { transaction ->
+            val catalog = transaction.get(catalogReference).get()
+
+            if (catalog.exists().not()) {
+                transaction.set(
+                    catalogReference,
+                    mapOf(
+                        FirestoreConstants.Fields.ServiceCatalog.BUSINESS_ID to
+                                businessId,
+                        FirestoreConstants.Fields.ServiceCatalog.SERVICES to
+                                listOf(ServiceItemMapper.toMap(service)),
+                        FirestoreConstants.Fields.ServiceCatalog.CREATED_AT to
+                                FieldValue.serverTimestamp(),
+                        FirestoreConstants.Fields.ServiceCatalog.UPDATED_AT to
+                                FieldValue.serverTimestamp()
+                    )
+                )
+                return@runTransaction
+            }
+
+            val services = catalog.get(
+                FirestoreConstants.Fields.ServiceCatalog.SERVICES
+            )?.let(ServiceItemMapper::fromRaw)
+                ?: emptyList()
+
+            transaction.update(
+                catalogReference,
+                mapOf(
+                    FirestoreConstants.Fields.ServiceCatalog.SERVICES to
+                            (services + service).map(ServiceItemMapper::toMap),
+                    FirestoreConstants.Fields.ServiceCatalog.UPDATED_AT to
+                            FieldValue.serverTimestamp()
+                )
+            )
+        }.get()
+    }
+
+    @CacheEvict(
+        value = [CacheNames.SERVICE_CATALOG_BY_BUSINESS],
+        key = "#businessId"
+    )
     fun removeService(businessId: String, serviceId: String): RemoveServiceResult {
         val catalogReference = collection
             .document(businessId)
