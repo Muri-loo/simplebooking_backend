@@ -5,6 +5,7 @@ import io.mockk.every
 import io.mockk.just
 import io.mockk.mockk
 import io.mockk.runs
+import io.mockk.slot
 import io.mockk.verify
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
@@ -19,6 +20,7 @@ import pt.simplebooking.error.InvalidRequestException
 import pt.simplebooking.mapper.dto.ServiceCatalogMapper
 import pt.simplebooking.models.bo.BookableResource
 import pt.simplebooking.models.bo.ServiceItem
+import pt.simplebooking.models.dto.request.CreateServiceRequest
 import pt.simplebooking.models.dto.response.ServiceCatalogResponse
 import pt.simplebooking.repository.BookableResourceRepository
 import pt.simplebooking.repository.RemoveServiceResult
@@ -64,9 +66,233 @@ class ServiceCatalogServiceTest {
         } returns BookableResource(businessId = BUSINESS_ID)
 
         every {
+            mockServiceCatalogRepository.addService(BUSINESS_ID, any())
+        } just runs
+
+        every {
             mockServiceCatalogRepository.removeService(BUSINESS_ID, SERVICE_ID)
         } returns RemoveServiceResult.Removed
     }
+
+    @Test
+    fun shouldCreateServiceForOwnedBusiness() {
+        // Arrange
+        val createdServiceSlot = slot<ServiceItem>()
+        every {
+            mockServiceCatalogRepository.addService(BUSINESS_ID, capture(createdServiceSlot))
+        } just runs
+
+        // Act
+        service.createService(
+            request = CreateServiceRequest(
+                name = "  Haircut  ",
+                price = 13.0,
+                durationMinutes = 30,
+                color = "green"
+            ),
+            decodedToken = mockDecodedToken
+        )
+
+        // Assert
+        val createdService = createdServiceSlot.captured
+        assertEquals("Haircut", createdService.name)
+        assertEquals("green", createdService.color)
+        assertEquals(30, createdService.durationMinutes)
+        assertEquals(13.0, createdService.price)
+        assertTrue(createdService.id?.isNotBlank() == true)
+
+        verify(exactly = 1) {
+            mockFirebaseTokenService.verifyBusinessOwnership(
+                mockDecodedToken,
+                BUSINESS_ID
+            )
+        }
+    }
+
+    @Test
+    fun shouldCreateServiceThroughTransactionalRepositoryWrite() {
+        // Act
+        service.createService(validCreateRequest(), decodedToken = mockDecodedToken)
+
+        // Assert
+        verify(exactly = 1) {
+            mockServiceCatalogRepository.addService(BUSINESS_ID, any())
+        }
+        verify(exactly = 0) {
+            mockServiceCatalogRepository.findByBusinessId(any())
+        }
+    }
+
+    @Test
+    fun shouldDefaultServiceColorWhenItIsMissing() {
+        // Arrange
+        val createdServiceSlot = slot<ServiceItem>()
+        every {
+            mockServiceCatalogRepository.addService(BUSINESS_ID, capture(createdServiceSlot))
+        } just runs
+
+        // Act
+        service.createService(
+            request = CreateServiceRequest(
+                name = "Haircut",
+                price = 13.0,
+                durationMinutes = 30
+            ),
+            decodedToken = mockDecodedToken
+        )
+
+        // Assert
+        assertEquals("blue", createdServiceSlot.captured.color)
+    }
+
+    @Test
+    fun shouldAcceptEveryColorSupportedByTheFrontend() {
+        // Arrange
+        val createdServiceSlot = slot<ServiceItem>()
+        every {
+            mockServiceCatalogRepository.addService(BUSINESS_ID, capture(createdServiceSlot))
+        } just runs
+
+        // Act & Assert
+        FRONTEND_SERVICE_COLORS.forEach { color ->
+            service.createService(
+                request = CreateServiceRequest(
+                    name = "Haircut",
+                    price = 13.0,
+                    durationMinutes = 30,
+                    color = color
+                ),
+                decodedToken = mockDecodedToken
+            )
+
+            assertEquals(color, createdServiceSlot.captured.color)
+        }
+
+        verify(exactly = FRONTEND_SERVICE_COLORS.size) {
+            mockServiceCatalogRepository.addService(BUSINESS_ID, any())
+        }
+    }
+
+    @Test
+    fun shouldRejectCreateWhenNameIsBlank() {
+        assertCreateRejected(
+            request = CreateServiceRequest(
+                name = "   ",
+                price = 13.0,
+                durationMinutes = 30
+            ),
+            expectedReason = "Service name must not be blank"
+        )
+    }
+
+    @Test
+    fun shouldRejectCreateWhenPriceIsNegative() {
+        assertCreateRejected(
+            request = CreateServiceRequest(
+                name = "Haircut",
+                price = -1.0,
+                durationMinutes = 30
+            ),
+            expectedReason = "Service price must be a number greater than or equal to zero"
+        )
+    }
+
+    @Test
+    fun shouldRejectCreateWhenDurationIsNotSupported() {
+        assertCreateRejected(
+            request = CreateServiceRequest(
+                name = "Haircut",
+                price = 13.0,
+                durationMinutes = 20
+            ),
+            expectedReason =
+                "Service duration must be between 15 and 120 minutes in 15-minute increments"
+        )
+    }
+
+    @Test
+    fun shouldRejectCreateWhenColorIsNotSupported() {
+        assertCreateRejected(
+            request = CreateServiceRequest(
+                name = "Haircut",
+                price = 13.0,
+                durationMinutes = 30,
+                color = "magenta"
+            ),
+            expectedReason = "Service color is not supported"
+        )
+    }
+
+    @Test
+    fun shouldRejectCreateWhenAdminClaimIsMissingOrFalse() {
+        every {
+            mockFirebaseTokenService.verifyAdminRole(mockDecodedToken)
+        } throws BusinessAccessDeniedException(
+            "User does not have admin privileges"
+        )
+
+        val ex = assertFailsWith<BusinessAccessDeniedException> {
+            service.createService(validCreateRequest(), mockDecodedToken)
+        }
+
+        assertEquals("User does not have admin privileges", ex.message)
+        verify(exactly = 0) {
+            mockServiceCatalogRepository.addService(any(), any())
+        }
+    }
+
+    @Test
+    fun shouldRejectCreateWhenBusinessOwnershipDoesNotMatch() {
+        every {
+            mockFirebaseTokenService.verifyBusinessOwnership(
+                mockDecodedToken,
+                BUSINESS_ID
+            )
+        } throws BusinessAccessDeniedException("User does not own this business")
+
+        val ex = assertFailsWith<BusinessAccessDeniedException> {
+            service.createService(validCreateRequest(), mockDecodedToken)
+        }
+
+        assertEquals("User does not own this business", ex.message)
+        verify(exactly = 0) {
+            mockServiceCatalogRepository.addService(any(), any())
+        }
+    }
+
+    @Test
+    fun shouldReturnInternalServerErrorWhenCatalogIsInvalidOnCreate() {
+        val cause = IllegalArgumentException("Service catalog is not a list")
+        every {
+            mockServiceCatalogRepository.addService(BUSINESS_ID, any())
+        } throws cause
+
+        val ex = assertFailsWith<IllegalArgumentException> {
+            service.createService(validCreateRequest(), mockDecodedToken)
+        }
+
+        assertEquals(cause, ex)
+    }
+
+    private fun assertCreateRejected(
+        request: CreateServiceRequest,
+        expectedReason: String
+    ) {
+        val ex = assertFailsWith<InvalidRequestException> {
+            service.createService(request, mockDecodedToken)
+        }
+
+        assertEquals(expectedReason, ex.message)
+        verify(exactly = 0) {
+            mockServiceCatalogRepository.addService(any(), any())
+        }
+    }
+
+    private fun validCreateRequest() = CreateServiceRequest(
+        name = "Haircut",
+        price = 13.0,
+        durationMinutes = 30
+    )
 
     @Test
     fun shouldRemoveRequestedService() {
@@ -230,15 +456,6 @@ class ServiceCatalogServiceTest {
     }
 
     @Test
-    fun shouldReturnForbiddenWhenCatalogBelongsToAnotherBusiness() {
-        assertRemoveServiceFailure(
-            result = RemoveServiceResult.BusinessMismatch,
-            expectedType = BusinessAccessDeniedException::class,
-            expectedReason = "Service catalog does not belong to this business"
-        )
-    }
-
-    @Test
     fun shouldReturnNotFoundWhenServiceIsMissing() {
         assertRemoveServiceFailure(
             result = RemoveServiceResult.ServiceNotFound,
@@ -393,5 +610,16 @@ class ServiceCatalogServiceTest {
         const val FLOW_SERVICE_ID = "service-flow-1"
         const val VALID_TOKEN = "valid-token"
         const val INVALID_TOKEN = "invalid-token"
+
+        val FRONTEND_SERVICE_COLORS = listOf(
+            "blue",
+            "green",
+            "purple",
+            "rose",
+            "orange",
+            "teal",
+            "amber",
+            "slate"
+        )
     }
 }

@@ -1,15 +1,20 @@
 package pt.simplebooking.service
 
+import com.google.firebase.auth.FirebaseToken
 import org.springframework.stereotype.Service
 import pt.simplebooking.config.AppLogger
 import pt.simplebooking.error.BusinessAccessDeniedException
 import pt.simplebooking.error.BusinessResourceNotFoundException
 import pt.simplebooking.error.InvalidRequestException
 import pt.simplebooking.mapper.dto.ServiceCatalogMapper
+import pt.simplebooking.models.bo.ServiceItem
+import pt.simplebooking.models.dto.request.CreateServiceRequest
 import pt.simplebooking.models.dto.response.ServiceCatalogResponse
 import pt.simplebooking.repository.BookableResourceRepository
 import pt.simplebooking.repository.RemoveServiceResult
 import pt.simplebooking.repository.ServiceCatalogRepository
+import pt.simplebooking.utils.ServiceCatalogHelper
+import java.util.UUID
 
 @Service
 class ServiceCatalogService(
@@ -42,6 +47,33 @@ class ServiceCatalogService(
         }
     }
 
+    fun createService(
+        request: CreateServiceRequest,
+        decodedToken: FirebaseToken
+    ) {
+        logger.info("Starting service creation: name={}", request.name)
+
+        ServiceCatalogHelper.validate(request)
+        firebaseTokenService.verifyAdminRole(decodedToken)
+
+        val businessId = findBusinessId(decodedToken.uid)
+
+        firebaseTokenService.verifyBusinessOwnership(
+            decodedToken = decodedToken,
+            businessId = businessId
+        )
+
+        val service = ServiceItem(
+            id = UUID.randomUUID().toString(),
+            name = request.name.trim(),
+            color = request.color ?: ServiceCatalogHelper.DEFAULT_COLOR,
+            durationMinutes = request.durationMinutes,
+            price = request.price
+        )
+
+        addService(businessId, service)
+    }
+
     fun deleteServiceCatalog(serviceId: String, idToken: String) {
         logger.info("Starting service deletion: serviceId={}", serviceId)
 
@@ -70,6 +102,16 @@ class ServiceCatalogService(
             ?: throw BusinessAccessDeniedException(
                 "Business ID not found"
             )
+    }
+
+    private fun addService(businessId: String, service: ServiceItem) {
+        logger.debug(
+            "Adding service to Firestore: businessId={}, serviceId={}",
+            businessId,
+            service.id
+        )
+
+        serviceCatalogRepository.addService(businessId, service)
     }
 
     private fun removeService(businessId: String, serviceId: String) {
