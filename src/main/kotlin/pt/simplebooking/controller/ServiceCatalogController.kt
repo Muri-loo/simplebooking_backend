@@ -10,6 +10,7 @@ import org.springframework.web.bind.annotation.RequestBody
 import org.springframework.web.bind.annotation.RequestHeader
 import org.springframework.web.bind.annotation.RestController
 import pt.simplebooking.models.dto.request.CreateServiceRequest
+import pt.simplebooking.models.dto.response.ServiceCatalogAdminResponse
 import pt.simplebooking.models.dto.response.ServiceCatalogResponse
 import pt.simplebooking.service.FirebaseTokenService
 import pt.simplebooking.service.ServiceCatalogService
@@ -38,6 +39,16 @@ class ServiceCatalogController(
         val idToken = firebaseTokenService.extractBearerToken(authHeader)
         serviceCatalogService.deleteServiceCatalog(id, idToken)
         return ResponseEntity.noContent().build()
+    }
+
+    @GetMapping("/service-catalog/admin")
+    fun getServiceCatalogAdmin(
+        @RequestHeader("Authorization") authHeader: String
+    ): ResponseEntity<List<ServiceCatalogAdminResponse>> {
+        val idToken = firebaseTokenService.extractBearerToken(authHeader)
+        return ResponseEntity.ok(
+            serviceCatalogService.getServiceCatalogAdmin(idToken)
+        )
     }
 
     @GetMapping("/service-catalog/{businessId}")
