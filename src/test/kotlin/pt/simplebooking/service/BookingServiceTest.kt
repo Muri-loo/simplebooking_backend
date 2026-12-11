@@ -515,6 +515,9 @@ class BookingServiceTest {
         stubAdminToken()
         every { bookingRepository.findById(BOOKING_ID) } returns
             Booking(id = BOOKING_ID, businessId = "other-business")
+        every {
+            firebaseTokenService.verifyBusinessOwnership(decodedToken, "other-business")
+        } throws BusinessAccessDeniedException("User does not own this business")
 
         assertFailsWith<BusinessAccessDeniedException> {
             service.deleteBooking(BOOKING_ID, decodedToken)
