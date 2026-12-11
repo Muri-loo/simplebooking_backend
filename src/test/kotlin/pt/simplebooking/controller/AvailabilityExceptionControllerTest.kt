@@ -109,21 +109,20 @@ class AvailabilityExceptionControllerTest {
     }
 
     @Test
-    fun shouldRejectUsersWithoutAdminRole() {
+    fun shouldAllowBusinessOwnerWithoutAdminRole() {
         every { decodedToken.claims } returns mapOf("businessId" to BUSINESS_ID)
+        every {
+            availabilityExceptionService.getAvailabilityExceptionsByBusinessId(BUSINESS_ID)
+        } returns emptyList()
 
         mockMvc.perform(
             get("/availability-exceptions/$BUSINESS_ID")
                 .header("Authorization", AUTH_HEADER)
         )
-            .andExpect(status().isForbidden)
-            .andExpect(jsonPath("$.status").value(403))
-            .andExpect(
-                jsonPath("$.message").value("User does not have admin privileges")
-            )
+            .andExpect(status().isOk)
 
-        verify(exactly = 0) {
-            availabilityExceptionService.getAvailabilityExceptionsByBusinessId(any())
+        verify(exactly = 1) {
+            availabilityExceptionService.getAvailabilityExceptionsByBusinessId(BUSINESS_ID)
         }
     }
 
