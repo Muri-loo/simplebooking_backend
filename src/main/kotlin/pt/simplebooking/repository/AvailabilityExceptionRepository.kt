@@ -29,6 +29,28 @@ class AvailabilityExceptionRepository(
             .filter { it.deletedAt == null }
             .sortedBy { it.startAt }
 
+    fun findById(exceptionId: String): AvailabilityException? {
+        val document = collection
+            .document(exceptionId)
+            .get()
+            .get()
+
+        if (!document.exists()) {
+            return null
+        }
+
+        return AvailabilityExceptionMapper.fromMap(
+            id = document.id,
+            map = document.data.orEmpty()
+        )
+    }
+
+    fun delete(exceptionId: String) {
+        collection.document(exceptionId)
+            .delete()
+            .get()
+    }
+
     /**
      * Bounded on both sides so the query never walks the resource's whole
      * exception history: an exception can only overlap the slot if it ends

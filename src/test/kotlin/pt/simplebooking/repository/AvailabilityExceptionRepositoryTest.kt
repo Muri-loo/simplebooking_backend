@@ -3,10 +3,13 @@ package pt.simplebooking.repository
 import com.google.api.core.ApiFuture
 import com.google.cloud.Timestamp
 import com.google.cloud.firestore.CollectionReference
+import com.google.cloud.firestore.DocumentReference
+import com.google.cloud.firestore.DocumentSnapshot
 import com.google.cloud.firestore.Firestore
 import com.google.cloud.firestore.Query
 import com.google.cloud.firestore.QueryDocumentSnapshot
 import com.google.cloud.firestore.QuerySnapshot
+import com.google.cloud.firestore.WriteResult
 import io.mockk.every
 import io.mockk.mockk
 import io.mockk.verify
@@ -15,6 +18,7 @@ import org.junit.jupiter.api.Test
 import pt.simplebooking.config.Firestore as FirestoreConstants
 import java.time.Instant
 import kotlin.test.assertEquals
+import kotlin.test.assertNull
 
 class AvailabilityExceptionRepositoryTest {
 
@@ -28,6 +32,10 @@ class AvailabilityExceptionRepositoryTest {
     private val earlierDocument = mockk<QueryDocumentSnapshot>()
     private val laterDocument = mockk<QueryDocumentSnapshot>()
     private val deletedDocument = mockk<QueryDocumentSnapshot>()
+    private val exceptionReference = mockk<DocumentReference>()
+    private val documentFuture = mockk<ApiFuture<DocumentSnapshot>>()
+    private val documentSnapshot = mockk<DocumentSnapshot>()
+    private val deleteFuture = mockk<ApiFuture<WriteResult>>()
 
     @BeforeEach
     fun setup() {
@@ -46,6 +54,10 @@ class AvailabilityExceptionRepositoryTest {
 
         every { exceptionsQuery.get() } returns queryFuture
         every { queryFuture.get() } returns querySnapshot
+
+        every { exceptionsCollection.document(EXCEPTION_ID) } returns exceptionReference
+        every { exceptionReference.get() } returns documentFuture
+        every { documentFuture.get() } returns documentSnapshot
     }
 
     @Test
@@ -94,6 +106,41 @@ class AvailabilityExceptionRepositoryTest {
         assertEquals(emptyList(), repository.findByBusinessId(BUSINESS_ID))
     }
 
+    @Test
+    fun shouldReturnExceptionById() {
+        every { documentSnapshot.exists() } returns true
+        every { documentSnapshot.id } returns EXCEPTION_ID
+        every { documentSnapshot.data } returns exceptionDocument(
+            startAt = "2026-12-24T09:00:00Z",
+            endAt = "2026-12-24T12:00:00Z"
+        )
+
+        val exception = repository.findById(EXCEPTION_ID)
+
+        assertEquals(EXCEPTION_ID, exception?.id)
+        assertEquals(BUSINESS_ID, exception?.businessId)
+        assertEquals(RESOURCE_ID, exception?.resourceId)
+        assertEquals(Instant.parse("2026-12-24T09:00:00Z"), exception?.startAt)
+        assertEquals(Instant.parse("2026-12-24T12:00:00Z"), exception?.endAt)
+    }
+
+    @Test
+    fun shouldReturnNullWhenExceptionDoesNotExist() {
+        every { documentSnapshot.exists() } returns false
+
+        assertNull(repository.findById(EXCEPTION_ID))
+    }
+
+    @Test
+    fun shouldDeleteException() {
+        every { exceptionReference.delete() } returns deleteFuture
+        every { deleteFuture.get() } returns mockk()
+
+        repository.delete(EXCEPTION_ID)
+
+        verify(exactly = 1) { exceptionReference.delete() }
+    }
+
     private fun exceptionDocument(
         startAt: String,
         endAt: String,
@@ -123,6 +170,7 @@ class AvailabilityExceptionRepositoryTest {
     private companion object {
         const val BUSINESS_ID = "business-1"
         const val RESOURCE_ID = "resource-1"
+        const val EXCEPTION_ID = "exception-1"
         const val EARLIER_ID = "exception-earlier"
         const val LATER_ID = "exception-later"
         const val DELETED_ID = "exception-deleted"
