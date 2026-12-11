@@ -100,7 +100,7 @@ class ServiceCatalogControllerTest {
 
         // Act & Assert
         mockMvc.perform(
-            post("/service-catalog")
+            post("/service-catalog/create")
                 .header("Authorization", "Bearer $idToken")
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(
@@ -126,7 +126,7 @@ class ServiceCatalogControllerTest {
     fun shouldReturnBadRequestWhenCreateAuthorizationHeaderIsNotBearer() {
         // Act & Assert
         mockMvc.perform(
-            post("/service-catalog")
+            post("/service-catalog/create")
                 .header("Authorization", "Invalid token")
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(

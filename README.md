@@ -70,7 +70,7 @@ Response travels back up the same layers
 
 ### Example: creating a service
 
-1. `ServiceCatalogController` receives `POST /service-catalog` with a bearer token and a
+1. `ServiceCatalogController` receives `POST /service-catalog/create` with a bearer token and a
    `CreateServiceRequest` (`name`, `price`, `durationMinutes`, optional `color`).
 2. It delegates to `ServiceCatalogService.createService(...)`, which validates the payload, verifies
    the admin role and business ownership, and builds a `ServiceItem` with a generated ID.
