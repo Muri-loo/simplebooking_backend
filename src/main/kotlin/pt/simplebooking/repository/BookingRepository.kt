@@ -77,6 +77,17 @@ class BookingRepository(
             Date.from(endAt)
         )
 
+    fun findById(bookingId: String): Booking? =
+        collection.document(bookingId)
+            .get()
+            .get()
+            .takeIf { it.exists() }
+            ?.let { BookingMapper.fromMap(id = it.id, map = it.data ?: emptyMap()) }
+
+    fun delete(bookingId: String) {
+        collection.document(bookingId).delete().get()
+    }
+
     fun findOverlappingBookings(
         resourceId: String,
         startAt: Instant,

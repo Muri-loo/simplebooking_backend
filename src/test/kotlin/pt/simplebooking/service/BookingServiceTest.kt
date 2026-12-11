@@ -486,6 +486,59 @@ class BookingServiceTest {
 
 
     @Test
+    fun shouldDeleteBookingForTheAdminBusiness() {
+        stubAdminToken()
+        every { bookingRepository.findById(BOOKING_ID) } returns
+            Booking(id = BOOKING_ID, businessId = BUSINESS_ID)
+        every { bookingRepository.delete(BOOKING_ID) } just runs
+
+        service.deleteBooking(BOOKING_ID, decodedToken)
+
+        verify(exactly = 1) { bookingRepository.delete(BOOKING_ID) }
+    }
+
+    @Test
+    fun shouldRejectDeletionOfAnUnknownBooking() {
+        stubAdminToken()
+        every { bookingRepository.findById(BOOKING_ID) } returns null
+
+        val ex = assertFailsWith<BusinessResourceNotFoundException> {
+            service.deleteBooking(BOOKING_ID, decodedToken)
+        }
+
+        assertEquals("Booking $BOOKING_ID was not found", ex.message)
+        verify(exactly = 0) { bookingRepository.delete(any()) }
+    }
+
+    @Test
+    fun shouldRejectDeletionOfABookingFromAnotherBusiness() {
+        stubAdminToken()
+        every { bookingRepository.findById(BOOKING_ID) } returns
+            Booking(id = BOOKING_ID, businessId = "other-business")
+        every {
+            firebaseTokenService.verifyBusinessOwnership(decodedToken, "other-business")
+        } throws BusinessAccessDeniedException("User does not own this business")
+
+        assertFailsWith<BusinessAccessDeniedException> {
+            service.deleteBooking(BOOKING_ID, decodedToken)
+        }
+        verify(exactly = 0) { bookingRepository.delete(any()) }
+    }
+
+    @Test
+    fun shouldRejectDeletionWithoutAdminClaim() {
+        every { decodedToken.uid } returns UID
+        every { firebaseTokenService.verifyAdminRole(decodedToken) } throws
+            BusinessAccessDeniedException("User does not have admin privileges")
+
+        assertFailsWith<BusinessAccessDeniedException> {
+            service.deleteBooking(BOOKING_ID, decodedToken)
+        }
+        verify(exactly = 0) { bookingRepository.findById(any()) }
+        verify(exactly = 0) { bookingRepository.delete(any()) }
+    }
+
+    @Test
     fun shouldCreateCustomerBookingWhenTheSlotIsBookable() {
         stubCustomerHappyPath()
 

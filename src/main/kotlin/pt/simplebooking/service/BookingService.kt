@@ -176,6 +176,24 @@ class BookingService(
         )
     }
 
+    fun deleteBooking(bookingId: String, decodedToken: FirebaseToken) {
+        firebaseTokenService.verifyAdminRole(decodedToken)
+
+        val booking = bookingRepository.findById(bookingId)
+            ?: throw BusinessResourceNotFoundException("Booking $bookingId was not found")
+
+        val businessId = booking.businessId ?: throw BusinessResourceNotFoundException(
+            "Business ID not found for booking $bookingId"
+        )
+
+        firebaseTokenService.verifyBusinessOwnership(
+            decodedToken = decodedToken,
+            businessId = businessId
+        )
+
+        bookingRepository.delete(bookingId)
+    }
+
     //PRIVATE METHODS AND HELPERS
     private fun isBusinessOpen(date: LocalDate, businessId: String): Boolean {
         val business = requireBusinessExists(businessId)
