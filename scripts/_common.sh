@@ -25,6 +25,11 @@ ensure_tools() {
     command -v python3 >/dev/null 2>&1 || die "python3 não encontrado no PATH"
 }
 
+ensure_firebase_tools() {
+    command -v firebase >/dev/null 2>&1 || die "firebase CLI não encontrado no PATH"
+    command -v npm >/dev/null 2>&1 || die "npm não encontrado no PATH"
+}
+
 ensure_auth() {
     local account
     account="$(gcloud auth list --filter=status:ACTIVE --format='value(account)' 2>/dev/null | head -1)"
@@ -42,8 +47,9 @@ ensure_docker_access() {
 }
 
 ensure_project_ready() {
-    local project="$1" secret="$2"
-    local state
+    local project="$1"
+    shift
+    local state secret
 
     state="$(gcloud projects describe "${project}" --format='value(lifecycleState)' 2>/dev/null)" \
         || die "Projeto '${project}' inacessível (apagado ou sem permissão)"
@@ -55,9 +61,11 @@ ensure_project_ready() {
         || die "Artifact Registry '${ARTIFACT_REPOSITORY}' não existe em ${project}/${REGION}"
     ok "Artifact Registry presente"
 
-    gcloud secrets describe "${secret}" --project="${project}" >/dev/null 2>&1 \
-        || die "Secret '${secret}' não existe em ${project}"
-    ok "Secret ${secret} presente"
+    for secret in "$@"; do
+        gcloud secrets describe "${secret}" --project="${project}" >/dev/null 2>&1 \
+            || die "Secret '${secret}' não existe em ${project}"
+        ok "Secret ${secret} presente"
+    done
 }
 
 ensure_storage_signing() {
@@ -182,12 +190,26 @@ report() {
     fi
 }
 
+deploy_functions() {
+    local project="$1"
+
+    log "Instalar dependências das functions"
+    npm --prefix "${REPO_ROOT}/functions" ci
+    ok "Dependências instaladas"
+
+    log "Deploy das functions → ${project}"
+    ( cd "${REPO_ROOT}" && firebase deploy --only functions:backend --project "${project}" --non-interactive --force )
+    ok "Functions deployed"
+}
+
 parse_flags() {
     SKIP_TESTS="false"
+    SKIP_FUNCTIONS="false"
     ASSUME_YES="false"
     for arg in "$@"; do
         case "${arg}" in
             --skip-tests) SKIP_TESTS="true" ;;
+            --skip-functions) SKIP_FUNCTIONS="true" ;;
             --yes | -y) ASSUME_YES="true" ;;
             -h | --help)
                 usage

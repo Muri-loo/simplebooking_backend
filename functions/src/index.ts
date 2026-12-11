@@ -1,2 +1,2 @@
-export {evictBusinessSlug, evictBusinessClosures, evictServiceCatalog} from "./triggers/evictRedisCache.js";
-export {sendBookingReminders} from "./jobs/bookingSmsReminder.js";
+export {evictBusinessSlug, evictBusinessClosures, evictServiceCatalog} from "./handlers/triggers/evictRedisCache.js";
+export {sendBookingReminders} from "./handlers/jobs/bookingSmsReminder.js";

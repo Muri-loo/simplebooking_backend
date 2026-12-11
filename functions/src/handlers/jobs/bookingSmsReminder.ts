@@ -3,10 +3,10 @@ import {FieldValue} from "firebase-admin/firestore";
 import {logger} from "firebase-functions";
 import {defineSecret, defineString} from "firebase-functions/params";
 import {onSchedule} from "firebase-functions/v2/scheduler";
-import {BOOKING_FIELDS, REGIONS, TIMEZONE} from "../constants.js";
-import {findBookingByTimeInterval, updateBooking} from "../repo/booking.js";
-import {getBusinessById} from "../repo/bussines.js";
-import type {ReminderContext} from "../utils/Types";
+import {BOOKING_FIELDS, REGIONS, TIMEZONE} from "../../constants.js";
+import {findBookingByTimeInterval, updateBooking} from "../../repo/booking.js";
+import {getBusinessById} from "../../repo/bussines.js";
+import type {ReminderContext} from "../../utils/Types";
 
 const SNS_AWS_ACCESS_KEY_ID = defineSecret("SNS_AWS_ACCESS_KEY_ID");
 const SNS_AWS_SECRET_ACCESS_KEY = defineSecret("SNS_AWS_SECRET_ACCESS_KEY");

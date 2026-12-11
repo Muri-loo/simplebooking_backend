@@ -13,18 +13,22 @@ usage() {
     cat <<EOF
 Deploy para PRODUÇÃO (${PROJECT} / ${SERVICE})
 
-  --skip-tests   Não corre detekt/test durante o build Docker
-  --yes, -y      Não pede confirmação (usar em CI)
-  -h, --help     Mostra esta ajuda
+  --skip-tests      Não corre detekt/test durante o build Docker
+  --skip-functions  Não faz deploy das Cloud Functions
+  --yes, -y         Não pede confirmação (usar em CI)
+  -h, --help        Mostra esta ajuda
 EOF
 }
 
 parse_flags "$@"
 log "Ambiente PRODUÇÃO"
 ensure_tools
+if [ "${SKIP_FUNCTIONS}" != "true" ]; then
+    ensure_firebase_tools
+fi
 ensure_auth
 ensure_docker_access
-ensure_project_ready "${PROJECT}" "${SECRET}"
+ensure_project_ready "${PROJECT}" "${SECRET}" "REDIS_PASSWORD"
 confirm_prod
 ensure_storage_signing "${PROJECT}"
 
@@ -41,4 +45,10 @@ fi
 
 build_push_deploy "${PROJECT}" "${SERVICE}" "api.simplebooking.pt" "false" \
     --set-env-vars="${ENV_VARS}" \
-    --update-secrets="TURNSTILE_SECRET_KEY=${SECRET}:latest"
+    --update-secrets="TURNSTILE_SECRET_KEY=${SECRET}:latest,REDIS_PASSWORD=REDIS_PASSWORD:latest"
+
+if [ "${SKIP_FUNCTIONS}" = "true" ]; then
+    warn "Functions saltadas (--skip-functions)"
+else
+    deploy_functions "${PROJECT}"
+fi
