@@ -11,6 +11,7 @@ import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertThrows
 import org.mapstruct.factory.Mappers
 import pt.simplebooking.error.BusinessAccessDeniedException
+import pt.simplebooking.error.BusinessResourceNotFoundException
 import pt.simplebooking.error.InvalidRequestException
 import pt.simplebooking.mapper.dto.BusinessClosureResponseMapper
 import pt.simplebooking.models.bo.BusinessClosure
@@ -174,6 +175,24 @@ class BusinessClosureServiceTest {
         verify(exactly = 1) { businessClosureRepository.delete(CLOSURE_ID) }
     }
 
+    @Test
+    fun shouldRejectDeleteWhenClosureIsMissing() {
+        every { businessClosureRepository.findById(CLOSURE_ID) } returns null
+
+        assertThrows(BusinessResourceNotFoundException::class.java) {
+            businessClosureService.deleteBusinessClosure(CLOSURE_ID, mockk())
+        }
+        verify(exactly = 0) { businessClosureRepository.delete(any()) }
+        verify(exactly = 0) { firebaseTokenService.verifyBusinessOwnership(any(), any()) }
+    }
+
+    @Test
+    fun shouldRejectDeleteWhenClosureIdIsBlank() {
+        assertThrows(InvalidRequestException::class.java) {
+            businessClosureService.deleteBusinessClosure(" ", mockk())
+        }
+        verify(exactly = 0) { businessClosureRepository.delete(any()) }
+    }
 
     private companion object {
         const val BUSINESS_ID = "business-1"

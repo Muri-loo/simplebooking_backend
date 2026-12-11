@@ -55,12 +55,16 @@ class BusinessClosureService(
         if (closureId.isBlank()) {
             throw InvalidRequestException("Business closure ID must not be blank")
         }
-        val businessId = businessClosureRepository.findById(closureId).businessId ?: throw BusinessResourceNotFoundException(
-            "Business closure with ID '$closureId' does not belong to this business or does not exist"
-        )
+        val businessId = requireOwnedBusinessId(closureId)
         firebaseTokenService.verifyBusinessOwnership(decodedToken, businessId)
         businessClosureRepository.delete(closureId)
     }
+
+    private fun requireOwnedBusinessId(closureId: String): String =
+        businessClosureRepository.findById(closureId)?.businessId
+            ?: throw BusinessResourceNotFoundException(
+                "Business closure with ID '$closureId' does not exist"
+            )
 
     private fun validateCreateRequest(request: CreateBusinessClosureRequest) {
         val validationMessage = when {

@@ -53,14 +53,15 @@ class BusinessClosureRepository(
             }
             .filter { it.deletedAt == null }
 
-    fun findById(closureId: String): BusinessClosure {
+    fun findById(closureId: String): BusinessClosure? {
         val document = collection
             .document(closureId)
             .get()
             .get()
 
-        if (document.exists().not())
-            throw IllegalArgumentException("Business closure with ID $closureId not found")
+        if (!document.exists()) {
+            return null
+        }
 
         return BusinessClosureMapper.fromMap(
             id = document.id,

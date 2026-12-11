@@ -15,6 +15,7 @@ import org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post
 import org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath
 import org.springframework.test.web.servlet.result.MockMvcResultMatchers.status
 import org.springframework.test.web.servlet.setup.MockMvcBuilders
+import pt.simplebooking.error.BusinessResourceNotFoundException
 import pt.simplebooking.error.GlobalExceptionHandler
 import pt.simplebooking.models.dto.response.BusinessClosureResponse
 import pt.simplebooking.service.BusinessClosureService
@@ -127,6 +128,20 @@ class BusinessClosureControllerTest {
         verify(exactly = 1) {
             businessClosureService.deleteBusinessClosure("closure-1", any())
         }
+    }
+
+    @Test
+    fun shouldReturnNotFoundWhenDeletingMissingBusinessClosure() {
+        every {
+            businessClosureService.deleteBusinessClosure("closure-404", any())
+        } throws BusinessResourceNotFoundException("Business closure with ID 'closure-404' does not exist")
+
+        mockMvc.perform(
+            delete("/business-closures/closure-404")
+                .header("Authorization", "Bearer test-token")
+        )
+            .andExpect(status().isNotFound())
+            .andExpect(jsonPath("$.message").value("Business closure with ID 'closure-404' does not exist"))
     }
 
     private companion object {
